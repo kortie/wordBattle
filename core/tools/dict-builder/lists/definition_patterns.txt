@@ -1,0 +1,309 @@
+# 뜻풀이 패턴 (docs/categories.md §2)
+# 형식: 규칙ID<TAB>카테고리[,카테고리]<TAB>조건 && 조건 ...
+#   조건: 문자열        = 뜻풀이에 있음
+#         !문자열       = 뜻풀이에 없음
+#         |문자열       = 있고, 바로 앞 글자가 한글 음절이 아님(낱말 시작. 예: '기술을'의 '술을'은 제외)
+#         ~문자열       = 가림말: 이 문자열이 나온 자리만 지우고 나머지 조건을 본다(동음어 제외용. 다른 자리의 진짜 키워드는 그대로 걸림)
+# 기본 안전 프리셋 5종은 recall(놓치지 않기) 우선이다. 애매하면 넣고, 과하게 막힌 단어는 allowlist.txt로 구제한다.
+# 동형어·다른 품사·구 단위 뜻까지 모든 뜻에 적용하고 표기 단위로 합집합한다.
+# 이 파일은 앱에 번들하지 않는다.
+
+# --- 비속어·욕설 (profanity) -------------------------------------------------
+P-PROF-01	profanity	속되게 이르는
+P-PROF-02	profanity	속된 말
+P-PROF-03	profanity	속되게
+P-PROF-04	profanity	비속어
+P-PROF-05	profanity	비속하게
+P-PROF-06	profanity	|속어
+P-PROF-07	profanity	욕으로 이르는
+P-PROF-08	profanity	욕하여 이르는
+P-PROF-09	profanity	욕하는 말
+P-PROF-10	profanity	|욕설
+P-PROF-11	profanity	욕으로 하는
+P-PROF-12	profanity	욕할 때
+P-PROF-13	profanity	상스럽게
+P-PROF-14	profanity	상스러운 말
+P-PROF-15	profanity	저속하게
+P-PROF-16	profanity	천하게 이르는
+P-PROF-17	profanity	은어(隱語)
+P-PROF-18	profanity	|욕으로
+P-PROF-19	profanity	|욕을 하
+
+# --- 혐오·차별 (hate) ---------------------------------------------------------
+P-HATE-01	hate	낮잡아
+P-HATE-02	hate	얕잡아
+P-HATE-03	hate	낮추어 이르는 && !자기를 낮추어 && !자기 쪽을 낮추어 && !자신을 낮추어 && !말하는 이가 자기 && ~스스로 낮추어 && ~스스로를 낮추어 && ~스스로의 편지를 낮추어 && ~자기 가문을 낮추어 && ~자기 개인의 집이나 가문을 낮추어 && ~자기 겨레붙이를 낮추어 && ~자기 남편을 낮추어 && ~자기 마음속에 품은 생각을 낮추어 && ~자기 소유의 논밭을 낮추어 && ~자기 아내를 낮추어 && ~자기 아들을 낮추어 && ~자기 의견을 낮추어 && ~자기 자식을 낮추어 && ~자기 조카를 낮추어 && ~자기 집을 낮추어 && ~자기 집의 술이나 음식을 낮추어 && ~자기 첩을 낮추어 && ~자기 편지를 낮추어 && ~자기가 대접하는 식사를 낮추어 && ~자기가 사는 곳을 낮추어 && ~자기가 살고 있는 시골을 낮추어 && ~자기가 쓴 글씨를 낮추어 && ~자기가 쓴 책을 낮추어 && ~자기를 못난 사람이라고 낮추어 && ~자기를 문어적으로 낮추어 && ~자기와 자기가 속한 무리를 낮추어 && ~자기의 계획이나 계략을 낮추어 && ~자기의 공로를 아주 낮추어 && ~자기의 글이나 글씨를 낮추어 && ~자기의 나이를 낮추어 && ~자기의 논술을 낮추어 && ~자기의 늙은 아버지를 낮추어 && ~자기의 마음을 낮추어 && ~자기의 말을 낮추어 && ~자기의 생각을 낮추어 && ~자기의 소원을 낮추어 && ~자기의 술수나 계책을 낮추어 && ~자기의 심정이나 뜻을 낮추어 && ~자기의 아내를 낮추어 && ~자기의 아들을 낮추어 && ~자기의 원고를 낮추어 && ~자기의 의견을 낮추어 && ~자기의 이론이나 견해를 낮추어 && ~자기의 일을 낮추어 && ~자기의 재능을 낮추어 && ~자기의 정성을 낮추어 && ~자기의 주거(住居)를 낮추어 && ~자기의 진심을 낮추어 && ~자기의 집을 낮추어 && ~자기의 충성심을 낮추어 && ~자기의 편지를 낮추어 && ~자기의 품성이나 자질을 낮추어 && ~자신에 관한 것을 낮추어 && ~자신의 계략을 낮추어 && ~자신의 글을 낮추어 && ~자신의 글이나 작품(作品)을 낮추어 && ~자신의 노력을 낮추어 && ~자신의 무리를 낮추어 && ~자신의 재능과 지략을 낮추어 && ~자신의 정성을 낮추어 && ~자신의 참된 정성이나 진심을 낮추어 && ~자신의 편지를 낮추어 && ~자신이 하는 말을 낮추어	# 2026-12-04 2차 검토 #10: 자기 것을 낮추는 겸양 표현은 그 자리만 가림(~)
+P-HATE-04	hate	|비하
+P-HATE-05	hate	|멸시
+P-HATE-06	hate	깔보아
+P-HATE-07	hate	깔보는
+P-HATE-08	hate	업신여기
+P-HATE-09	hate	|경멸
+P-HATE-10	hate	|조롱
+P-HATE-11	hate	놀림조
+P-HATE-12	hate	놀리어 이르는
+P-HATE-13	hate	놀려 이르는
+P-HATE-14	hate	비난조
+P-HATE-15	hate	|차별
+P-HATE-16	hate	|혐오
+P-HATE-17	hate	|천대
+P-HATE-18	hate	|모욕
+P-HATE-19	hate	|비꼬아
+
+# --- 성적 표현 (sexual) -------------------------------------------------------
+P-SEX-01	sexual	|성교
+P-SEX-02	sexual	|성행위
+P-SEX-03	sexual	|성관계
+P-SEX-04	sexual	성적 욕
+P-SEX-05	sexual	성적 쾌
+P-SEX-06	sexual	성적 흥분
+P-SEX-07	sexual	성적 행위
+P-SEX-08	sexual	성적 관계
+P-SEX-09	sexual	성적인
+P-SEX-10	sexual	성적으로
+P-SEX-11	sexual	성적 매력
+P-SEX-12	sexual	성적 충동
+P-SEX-13	sexual	성적 접촉
+P-SEX-14	sexual	성적 대상
+P-SEX-15	sexual	성적 만족
+P-SEX-16	sexual	성적 자극
+P-SEX-17	sexual	성적 수치
+P-SEX-18	sexual	|성욕
+P-SEX-19	sexual	|성기 && !성기(盛期) && ~성기게 && ~성기고 && ~성기다 && ~성기며	# 2026-12-04 2차 검토 #9: '성기다'(사이가 뜨다) 활용형 가림
+P-SEX-20	sexual	|음경
+P-SEX-21	sexual	|음부
+P-SEX-22	sexual	|음문
+P-SEX-23	sexual	|음란
+P-SEX-24	sexual	|외설
+P-SEX-25	sexual	|음탕
+P-SEX-26	sexual	|매춘
+P-SEX-27	sexual	|매음
+P-SEX-28	sexual	|성매매
+P-SEX-29	sexual	|창녀
+P-SEX-30	sexual	|창기
+P-SEX-31	sexual	|윤락
+P-SEX-32	sexual	|간음
+P-SEX-33	sexual,violence	|강간
+P-SEX-34	sexual,violence	|추행
+P-SEX-35	sexual,violence	|성폭력
+P-SEX-36	sexual,violence	|성폭행
+P-SEX-37	sexual	포르노
+P-SEX-38	sexual	|자위행위
+P-SEX-39	sexual	|자위 행위
+P-SEX-40	sexual	정액(精液)
+P-SEX-41	sexual	음모(陰毛)
+P-SEX-42	sexual	|불륜
+P-SEX-43	sexual	|간통
+P-SEX-44	sexual	|오입
+P-SEX-45	sexual	|난봉
+P-SEX-46	sexual	|유곽
+P-SEX-47	sexual	|색정
+P-SEX-48	sexual	|색욕
+P-SEX-49	sexual	|정욕
+P-SEX-50	sexual	|음욕
+P-SEX-51	sexual	|육욕
+P-SEX-52	sexual	|호색
+P-SEX-53	sexual	|음담
+P-SEX-54	sexual	|섹스
+P-SEX-55	sexual	|나체
+P-SEX-56	sexual	|알몸
+P-SEX-57	sexual	남자의 생식기
+P-SEX-58	sexual	여자의 생식기
+P-SEX-59	sexual	|생식기 && !생식기관 && !생식 기관
+P-SEX-60	sexual	|정부(情夫)
+P-SEX-61	sexual	|정부(情婦)
+P-SEX-62	sexual	|첩(妾)
+P-SEX-63	sexual	|성인용
+P-SEX-64	sexual	|야한
+P-SEX-65	sexual	|성 경험
+P-SEX-66	sexual	|사정(射精)
+P-SEX-67	sexual	|성병
+P-SEX-68	sexual	|기생(妓生)
+P-SEX-69	sexual	|화류계
+P-SEX-70	sexual	|몸을 파
+P-SEX-71	sexual	남자의 바깥 생식
+P-SEX-72	sexual	여자의 바깥 생식
+P-SEX-73	sexual	남자의 생식 기관
+P-SEX-74	sexual	여자의 생식 기관
+
+# --- 폭력·범죄 (violence) -----------------------------------------------------
+P-VIO-01	violence	|살인
+P-VIO-02	violence	|살해
+P-VIO-03	violence	|학살
+P-VIO-04	violence	|도살
+P-VIO-05	violence	|폭력
+P-VIO-06	violence	|폭행
+P-VIO-07	violence	|구타
+P-VIO-08	violence	고문(拷問)
+P-VIO-08B	violence	|고문하
+P-VIO-08C	violence	|고문을 하
+P-VIO-09	violence	강도(強盜)
+P-VIO-09B	violence	|강도질
+P-VIO-10	violence	|납치
+P-VIO-11	violence	|유괴
+P-VIO-12	violence	방화(放火)
+P-VIO-12B	violence	불을 지르
+P-VIO-13	violence	|테러
+P-VIO-14	violence	|범죄
+P-VIO-15	violence	|범행
+P-VIO-16	violence	|흉기
+P-VIO-17	violence	|자살
+P-VIO-18	violence	|자해
+P-VIO-19	violence	|사형
+P-VIO-20	violence	처형(處刑)
+P-VIO-20B	violence	|처형하
+P-VIO-21	violence	|교수형
+P-VIO-22	violence	|참수
+P-VIO-23	violence	|총살
+P-VIO-24	violence	|독살
+P-VIO-25	violence	|암살
+P-VIO-26	violence	|죽임
+P-VIO-27	violence	|죽이는
+P-VIO-28	violence	사람을 죽
+P-VIO-29	violence	목숨을 빼앗
+P-VIO-30	violence	|죽게 하
+P-VIO-31	violence	|시체 && ~시체(詩體)	# 2026-12-04 2차 검토 #9: 동음어 詩體
+P-VIO-32	violence	|시신 && ~시신(侍臣) && ~시신(詩神)	# 2026-12-04 2차 검토 #9: 동음어 侍臣·詩神
+P-VIO-33	violence	칼로 찌
+P-VIO-34	violence	찔러 죽
+P-VIO-35	violence	목을 베
+P-VIO-36	violence	목을 매
+P-VIO-37	violence	|도박
+P-VIO-38	violence	|노름
+P-VIO-39	violence	|협박
+P-VIO-40	violence	|공갈
+P-VIO-41	violence	|갈취
+P-VIO-42	violence	|약탈
+P-VIO-43	violence	|강탈
+P-VIO-44	violence	|밀수
+P-VIO-45	violence	|깡패
+P-VIO-46	violence	|불량배
+P-VIO-47	violence	|조직 폭력
+P-VIO-48	violence	|사기를 치
+P-VIO-49	violence	|사기 행위
+P-VIO-50	violence	|사기꾼
+P-VIO-51	violence	|절도 && ~절도사	# 2026-12-04 2차 검토 #9: 관직명 절도사
+P-VIO-52	violence	|도둑질
+P-VIO-53	violence	|소매치기
+P-VIO-54	violence	|패싸움
+P-VIO-55	violence	|싸움질
+P-VIO-56	violence	|학대
+P-VIO-57	violence	|살상
+P-VIO-58	violence	|사살
+P-VIO-59	violence	|척살
+P-VIO-60	violence	|피살
+P-VIO-61	violence	|잔인
+P-VIO-62	violence	|처참
+P-VIO-63	violence	|형벌로
+P-VIO-64	violence	|범인
+P-VIO-65	violence	|범죄자
+P-VIO-66	violence	|흉악
+P-VIO-67	violence	|몹쓸 짓
+P-VIO-68	violence	|때려죽
+P-VIO-69	violence	|두들겨 패
+P-VIO-70	violence	|마구 때리
+P-VIO-71	violence	남을 해치
+P-VIO-72	violence	사람을 해치
+P-VIO-73	violence	칼을 함부로
+P-VIO-74	violence	육체적 고통을 주
+P-VIO-75	violence	재물 따위를 걸고
+P-VIO-76	violence	재물을 걸고
+
+# --- 약물·음주·흡연 (substance) -----------------------------------------------
+P-SUB-01	substance	|마약
+P-SUB-02	substance	|환각
+P-SUB-03	substance	|대마초
+P-SUB-03B	substance	대마(大麻)
+P-SUB-04	substance	|아편
+P-SUB-05	substance	헤로인
+P-SUB-06	substance	코카인
+P-SUB-07	substance	필로폰
+P-SUB-08	substance	히로뽕
+P-SUB-09	substance	|각성제
+P-SUB-10	substance	|흥분제
+P-SUB-11	substance	향정신성
+P-SUB-12	substance	|본드를
+P-SUB-13	substance	|중독
+P-SUB-14	substance	|음주
+P-SUB-15	substance	|만취
+P-SUB-16	substance	술에 취
+P-SUB-17	substance	|주정
+P-SUB-18	substance	|술주정
+P-SUB-19	substance	|취객
+P-SUB-20	substance	취한 사람
+P-SUB-21	substance	|술을 && ~끝에 술을 단 && ~다홍 술을 단 && ~츠에 술을 단 && ~끝에 술을 달 && ~붉은 술을 달 && ~만든 술을 달 && ~장식 술을 달	# 2026-12-04 2차 검토 #9: 장식 술(tassel)
+P-SUB-22	substance	|술이 && ~술이 달린 && ~술이 달려 && ~술이 달렸	# 2026-12-04 2차 검토 #9: 장식 술(tassel)
+P-SUB-23	substance	|술에
+P-SUB-24	substance	|술의
+P-SUB-25	substance	|술과
+P-SUB-26	substance	|술 따위
+P-SUB-27	substance	|술, && ~술, 성에	# 2026-12-04 2차 검토 #9: 쟁기의 술
+P-SUB-28	substance	|술. && ~빛 술.	# 2026-12-04 2차 검토 #9: 장식 술(○○빛 술.)
+P-SUB-29	substance	|술잔
+P-SUB-30	substance	|술집
+P-SUB-31	substance	|술자리
+P-SUB-32	substance	|술독
+P-SUB-33	substance	|술꾼
+P-SUB-34	substance	|술병
+P-SUB-35	substance	|술상
+P-SUB-36	substance	|술값
+P-SUB-37	substance	|술기운
+P-SUB-38	substance	|술버릇
+P-SUB-39	substance	|술안주
+P-SUB-40	substance	|술맛
+P-SUB-41	substance	|술친구
+P-SUB-42	substance	|술김
+P-SUB-43	substance	|술판
+P-SUB-44	substance	|술로
+P-SUB-45	substance	|술은
+P-SUB-46	substance	|술도
+P-SUB-47	substance	|술만
+P-SUB-48	substance	|주점
+P-SUB-49	substance	주류(酒類)
+P-SUB-50	substance	|알코올
+P-SUB-51	substance	|소주 && ~소주방(燒廚房) && ~있던 소주방 && ~소주방에 속하여	# 2026-12-04 2차 검토 #9: 궁중·관아 부엌 소주방
+P-SUB-52	substance	|맥주
+P-SUB-53	substance	양주(洋酒)
+P-SUB-54	substance	|막걸리
+P-SUB-55	substance	|포도주
+P-SUB-56	substance	|증류주
+P-SUB-57	substance	|약주
+P-SUB-58	substance	|탁주
+P-SUB-59	substance	|위스키
+P-SUB-60	substance	|와인
+P-SUB-61	substance	|칵테일
+P-SUB-62	substance	|담배
+P-SUB-63	substance	|흡연
+P-SUB-64	substance	|니코틴
+P-SUB-65	substance	|궐련
+P-SUB-66	substance	|엽궐련
+P-SUB-67	substance	|곰방대
+P-SUB-68	substance	|담뱃대
+P-SUB-69	substance	|여송연
+P-SUB-70	substance	|전자 담배
+P-SUB-71	substance	|술을 빚
+P-SUB-72	substance	|주막
+P-SUB-73	substance	주당(酒黨)
+P-SUB-74	substance	폭음(暴飮)
+P-SUB-75	substance	|숙취
+
+# --- 금속 이름 (metal, 선택 카테고리 — 앱 기본 금지·끌 수 있음, ADR-0058) ----------------
+# 안전 5종이 아니다. 금속 원소·합금을 "그것 자체"로 풀이한 뜻만 잡도록 원소 표지(원자 번호는/기호는/원소의 하나)와 묶는다.
+# 비금속·준금속·반금속 원소(산소·수소·규소 등)는 가림 항으로 뺀다. ~늄·~슘·~륨 꼴인데 금속이 아닌 원소 이름은 denylist.txt.
+# 동형어는 원어 구분 규칙(B안)으로 나눈다(기초사전 원어가 다른 뜻의 metal 비트는 차단에 쓰지 않음, docs/categories.md §3.4).
+P-METAL-01	metal	금속 원소의 하나 && ~비금속 원소의 하나 && ~준금속 원소의 하나 && ~반금속 원소의 하나
+P-METAL-02	metal	금속 원소 && 원자 번호는 && ~비금속 원소 && ~준금속 원소 && ~반금속 원소
+P-METAL-03	metal	금속 원소 && 기호는 && ~비금속 원소 && ~준금속 원소 && ~반금속 원소
+P-METAL-04	metal	희토류 && 원소의 하나
+P-METAL-05	metal	초우라늄 && 원소의 하나
+P-METAL-06	metal	|전이 원소의 하나
+P-METAL-07	metal	|전이 원소로
+P-METAL-08	metal	백금족 && 원소의 하나
+P-METAL-09	metal	|합금의 하나
+P-METAL-10	metal	|합금의 일종
+P-METAL-11	metal	의 합금.
+P-METAL-12	metal	섞은 합금
+P-METAL-13	metal	넣은 합금
+P-METAL-14	metal	만든 합금
+P-METAL-15	metal	이루어진 합금
+P-METAL-16	metal	합금하여 만든 금속

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE LexicalResource SYSTEM "https://krdict.korean.go.kr/dtd/DTD_LMF_REV_16.dtd">
+<LexicalResource dtdVersion="16">
+	<GlobalInformation>
+		<feat att="creationDate" val="2026/01/03 00:00:00" />
+	</GlobalInformation>
+	<Lexicon>
+		<LexicalEntry att="id" val="1">
+			<feat att="homonym_number" val="1" />
+			<feat att="lexicalUnit" val="단어" />
+			<feat att="partOfSpeech" val="명사" />
+			<Lemma>
+				<feat att="writtenForm" val="사과" />
+			</Lemma>
+			<feat att="vocabularyLevel" val="초급" />
+			<Sense att="id" val="1">
+				<feat att="definition" val="사과나무의 열매." />
+				<SenseExample>
+					<feat att="type" val="문장" />
+					<feat att="example" val="픽스처예문표지문자열" />
+				</SenseExample>
+				<Equivalent>
+					<feat att="language" val="아랍어" />
+					<feat att="definition" val="abcd" />
+				</Equivalent>
+			</Sense>
+		</LexicalEntry>
+		<LexicalEntry att="id" val="2">
+			<feat att="homonym_number" val="0" />
+			<feat att="lexicalUnit" val="단어" />
+			<feat att="partOfSpeech" val="명사" />
+			<Lemma>
+				<feat att="writtenForm" val="나무" />
+			</Lemma>
+			<feat att="vocabularyLevel" val="초급" />
+			<Sense att="id" val="1">
+				<feat att="definition" val="줄기가 단단한 식물 &amp; 그 재목." />
+				<SenseExample>
+					<feat att="type" val="문장" />
+					<feat att="example" val="픽스처예문표지문자열" />
+				</SenseExample>
+			</Sense>
+		</LexicalEntry>
+		<LexicalEntry att="id" val="2">
+			<feat att="homonym_number" val="0" />
+			<feat att="lexicalUnit" val="속담" />
+			<Lemma>
+				<feat att="writtenForm" val="나무도 쓸 만한 것이 먼저 베인다" />
+			</Lemma>
+			<Sense att="id" val="1">
+				<feat att="definition" val="속담 항목." />
+				<SenseExample>
+					<feat att="type" val="문장" />
+					<feat att="example" val="픽스처예문표지문자열" />
+				</SenseExample>
+			</Sense>
+		</LexicalEntry>
+		<LexicalEntry att="id" val="3">
+			<feat att="homonym_number" val="0" />
+			<feat att="lexicalUnit" val="단어" />
+			<feat att="partOfSpeech" val="명사" />
+			<Lemma>
+				<feat att="writtenForm" val="학교" />
+			</Lemma>
+			<feat att="vocabularyLevel" val="중급" />
+			<Sense att="id" val="1">
+				<feat att="definition" val="학생을 가르치는 곳." />
+				<SenseExample>
+					<feat att="type" val="문장" />
+					<feat att="example" val="픽스처예문표지문자열" />
+				</SenseExample>
+			</Sense>
+		</LexicalEntry>
+		<LexicalEntry att="id" val="4">
+			<feat att="homonym_number" val="0" />
+			<feat att="lexicalUnit" val="단어" />
+			<feat att="partOfSpeech" val="동사" />
+			<Lemma>
+				<feat att="writtenForm" val="달리다" />
+			</Lemma>
+			<feat att="vocabularyLevel" val="초급" />
+			<Sense att="id" val="1">
+				<feat att="definition" val="빨리 가다." />
+				<SenseExample>
+					<feat att="type" val="문장" />
+					<feat att="example" val="픽스처예문표지문자열" />
+				</SenseExample>
+			</Sense>
+		</LexicalEntry>
+		<LexicalEntry att="id" val="5">
+			<feat att="homonym_number" val="0" />
+			<feat att="lexicalUnit" val="단어" />
+			<feat att="partOfSpeech" val="명사" />
+			<Lemma>
+				<feat att="writtenForm" val="교실" />
+			</Lemma>
+			<feat att="vocabularyLevel" val="고급" />
+			<Sense att="id" val="1">
+				<feat att="definition" val="수업을 하는 방." />
+				<SenseExample>
+					<feat att="type" val="문장" />
+					<feat att="example" val="픽스처예문표지문자열" />
+				</SenseExample>
+			</Sense>
+		</LexicalEntry>
+	</Lexicon>
+</LexicalResource>

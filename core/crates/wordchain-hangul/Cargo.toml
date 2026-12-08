@@ -1,0 +1,13 @@
+[package]
+name = "wordchain-hangul"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "끝말잇기 배틀의 한글 처리: 입력 정규화, 음절 분해·조합, 두음법칙"
+
+[dependencies]
+thiserror = { workspace = true }
+unicode-normalization = { workspace = true }
+
+[lints]
+workspace = true

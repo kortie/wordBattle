@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- 네트워크 권한 없음 (R6). 라이브러리에서 병합돼 들어오면 제거한다 (ADR-0047 §2).
+         Play 결제 라이브러리(ADR-0060)는 com.android.vending.BILLING을 넣는다 — 그것만 허용.
+         결제는 Play 스토어 앱이 처리하므로 앱에는 INTERNET이 없다. 결제 라이브러리에 딸린 datatransport가 넣는
+         INTERNET·ACCESS_NETWORK_STATE도 여기서 지운다. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" tools:node="remove" />
+
+    <!-- 가까운 친구와 대결(BLE — ADR-0052~0055). 권한은 platform AAR이 넣는 세 가지뿐이다:
+         BLUETOOTH_SCAN(neverForLocation)·BLUETOOTH_ADVERTISE·BLUETOOTH_CONNECT. 위치 권한·옛 블루투스 권한은
+         어떤 라이브러리가 넣어도 지운다(ADR-0054 §2). 블루투스 하드웨어는 "필수 아님"(AAR의 uses-feature). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" tools:node="remove" />
+
+    <!-- proximity AAR은 minSdk 31, 앱은 26(ADR-0053 §2). 이 두 패키지만 적는다 — 늘리려면 ADR.
+         API 31 미만에서는 nearby/의 클래스를 하나도 불러오지 않는다(NearbyAvailability). -->
+    <uses-sdk tools:overrideLibrary="dev.proximity.core,dev.proximity.platform" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="false"
+        android:theme="@style/Theme.WordChain">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

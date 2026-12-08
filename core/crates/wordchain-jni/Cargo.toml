@@ -1,0 +1,32 @@
+[package]
+name = "wordchain-jni"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "끝말잇기 배틀 규칙 엔진의 JNI 어댑터 (docs/ffi-contract.md §14.6). 바이트 배열 ↔ C 문자열, 핸들 ↔ Long 번역만 한다"
+
+[lib]
+name = "wordchain_jni"
+# cdylib: Android 앱이 System.loadLibrary("wordchain_jni")로 읽는다. rlib: 단위 테스트용.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# C 함수 다섯 개(wc_*)를 Rust 라이브러리로 물고 그대로 부른다(ADR-0043).
+wordchain-ffi = { path = "../wordchain-ffi" }
+# JNI 바인딩(ADR-0043에서 승인). 기본 기능만 쓴다(JVM을 띄우는 invocation 기능은 켜지 않는다).
+jni = { version = "0.22", default-features = false }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+# 가짜 사전(FakeDictionary)은 테스트에서만 켠다.
+wordchain-core = { workspace = true, features = ["test-support"] }
+
+# wordchain-ffi와 같은 lint(작업 공간 값을 복제 — unsafe_code 금지만 뺀다. ADR-0043).
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+undocumented_unsafe_blocks = "deny"

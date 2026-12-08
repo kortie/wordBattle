@@ -1,0 +1,24 @@
+[package]
+name = "wordchain-ai"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "끝말잇기 배틀의 AI 상대: 난이도 조절값 표, AI 선수, 대결 운전기, AI끼리의 시뮬레이션 (ADR-0050, ADR-0051)"
+
+# 새 외부 의존성은 없다(ADR-0050 §1): 모두 ADR-0007에서 승인된 작업 공간 의존성이다.
+[dependencies]
+wordchain-core = { workspace = true }
+wordchain-hangul = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+# seed에서만 만드는 결정론적 난수(OS 난수 기능 없음)
+rand_core = { workspace = true }
+rand_chacha = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+# 테스트·doctest에서 메모리 가짜 사전을 쓴다(앱 빌드에는 들어가지 않는다).
+wordchain-core = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,2 @@
+# 픽스처 전용 규칙
+P-T-PROF	profanity	속되게 이르는

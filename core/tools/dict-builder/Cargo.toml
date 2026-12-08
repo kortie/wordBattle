@@ -1,0 +1,18 @@
+[package]
+name = "dict-builder"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "국립국어원 사전 3종 XML → 스테이징 SQLite → 앱 단어 DB 변환기 (빌드 전용 도구, 앱에 들어가지 않음)"
+
+[dependencies]
+wordchain-hangul = { workspace = true }
+clap = { workspace = true }
+quick-xml = { workspace = true }
+sha2 = { workspace = true }
+rusqlite = { workspace = true }
+thiserror = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

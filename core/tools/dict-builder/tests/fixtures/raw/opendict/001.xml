@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channel>
+	<title>사전 검색</title>
+	<lastBuildDate>20260102000000</lastBuildDate>
+	<total>9</total>
+	<item>
+		<target_code>103</target_code>
+		<group_code>103</group_code>
+		<group_order>1</group_order>
+		<wordInfo>
+			<word><![CDATA[사과001]]></word>
+			<word_unit>어휘</word_unit>
+			<word_type>고유어</word_type>
+		</wordInfo>
+		<senseInfo>
+			<sense_no>001</sense_no>
+			<pos>명사</pos>
+			<type>일반어</type>
+			<definition><![CDATA[사과나무의 열매.]]></definition>
+			<cat_info><cat><![CDATA[식물]]></cat></cat_info>
+			<region_info></region_info>
+			<example_info><example><![CDATA[픽스처예문표지문자열]]></example><source><![CDATA[가상 출전]]></source></example_info>
+			<relation_info><word><![CDATA[엉뚱한-말001]]></word><type>비슷한말</type></relation_info>
+		</senseInfo>
+	</item>
+	<item>
+		<target_code>201</target_code>
+		<group_code>201</group_code>
+		<group_order>1</group_order>
+		<wordInfo>
+			<word><![CDATA[사과003]]></word>
+			<word_unit>어휘</word_unit>
+			<word_type>고유어</word_type>
+		</wordInfo>
+		<senseInfo>
+			<sense_no>001</sense_no>
+			<pos>명사</pos>
+			<type>방언</type>
+			<definition><![CDATA[‘사과’의 방언]]></definition>
+			<cat_info></cat_info>
+			<region_info><region>경북</region></region_info>
+			<example_info><example><![CDATA[픽스처예문표지문자열]]></example><source><![CDATA[가상 출전]]></source></example_info>
+			<relation_info><word><![CDATA[엉뚱한-말001]]></word><type>비슷한말</type></relation_info>
+		</senseInfo>
+	</item>
+	<item>
+		<target_code>202</target_code>
+		<group_code>202</group_code>
+		<group_order>1</group_order>
+		<wordInfo>
+			<word><![CDATA[낭구]]></word>
+			<word_unit>어휘</word_unit>
+			<word_type>고유어</word_type>
+		</wordInfo>
+		<senseInfo>
+			<sense_no>001</sense_no>
+			<pos>명사</pos>
+			<type>방언</type>
+			<definition><![CDATA[‘나무’의 방언]]></definition>
+			<cat_info></cat_info>
+			<region_info><region>전남</region></region_info>
+			<example_info><example><![CDATA[픽스처예문표지문자열]]></example><source><![CDATA[가상 출전]]></source></example_info>
+			<relation_info><word><![CDATA[엉뚱한-말001]]></word><type>비슷한말</type></relation_info>
+		</senseInfo>
+	</item>
+	<item>
+		<target_code>203</target_code>
+		<group_code>203</group_code>
+		<group_order>1</group_order>
+		<wordInfo>
+			<word><![CDATA[꽥꽥]]></word>
+			<word_unit>어휘</word_unit>
+			<word_type>고유어</word_type>
+		</wordInfo>
+		<senseInfo>
+			<sense_no>001</sense_no>
+			<pos>명사</pos>
+			<type>방언</type>
+			<definition><![CDATA[‘꽥꽥이’의 방언<DR /> 제주 지역에서는 ‘꽉꽉’으로도 적는다.]]></definition>
+			<cat_info></cat_info>
+			<region_info><region>제주</region></region_info>
+			<example_info><example><![CDATA[픽스처예문표지문자열]]></example><source><![CDATA[가상 출전]]></source></example_info>
+			<relation_info><word><![CDATA[엉뚱한-말001]]></word><type>비슷한말</type></relation_info>
+		</senseInfo>
+	</item>
+	<item>
+		<target_code>204</target_code>
+		<group_code>204</group_code>
+		<group_order>1</group_order>
+		<wordInfo>
+			<word><![CDATA[뚝딱새]]></word>
+			<word_unit>어휘</word_unit>
+			<word_type>고유어</word_type>
+		</wordInfo>
+		<senseInfo>
+			<sense_no>001</sense_no>
+			<pos>명사</pos>
+			<type>일반어</type>
+			<definition><![CDATA[나무를 쪼는 작은 새.]]></definition>
+			<cat_info></cat_info>
+			<region_info></region_info>
+			<example_info><example><![CDATA[픽스처예문표지문자열]]></example><source><![CDATA[가상 출전]]></source></example_info>
+			<relation_info><word><![CDATA[엉뚱한-말001]]></word><type>비슷한말</type></relation_info>
+		</senseInfo>
+	</item>
+	<item>
+		<target_code>205</target_code>
+		<group_code>205</group_code>
+		<group_order>1</group_order>
+		<wordInfo>
+			<word><![CDATA[새마을-길002]]></word>
+			<word_unit>어휘</word_unit>
+			<word_type>고유어</word_type>
+		</wordInfo>
+		<senseInfo>
+			<sense_no>001</sense_no>
+			<pos>명사</pos>
+			<type>북한어</type>
+			<definition><![CDATA[‘마을길’의 북한어.]]></definition>
+			<cat_info></cat_info>
+			<region_info></region_info>
+			<example_info><example><![CDATA[픽스처예문표지문자열]]></example><source><![CDATA[가상 출전]]></source></example_info>
+			<relation_info><word><![CDATA[엉뚱한-말001]]></word><type>비슷한말</type></relation_info>
+		</senseInfo>
+	</item>
+	<item>
+		<target_code>206</target_code>
+		<group_code>206</group_code>
+		<group_order>1</group_order>
+		<wordInfo>
+			<word><![CDATA[몰개]]></word>
+			<word_unit>어휘</word_unit>
+			<word_type>고유어</word_type>
+		</wordInfo>
+		<senseInfo>
+			<sense_no>001</sense_no>
+			<pos>명사</pos>
+			<type>옛말</type>
+			<definition><![CDATA[‘모래’의 옛말.]]></definition>
+			<cat_info></cat_info>
+			<region_info></region_info>
+			<example_info><example><![CDATA[픽스처예문표지문자열]]></example><source><![CDATA[가상 출전]]></source></example_info>
+			<relation_info><word><![CDATA[엉뚱한-말001]]></word><type>비슷한말</type></relation_info>
+		</senseInfo>
+	</item>
+	<item>
+		<target_code>207</target_code>
+		<group_code>207</group_code>
+		<group_order>1</group_order>
+		<wordInfo>
+			<word><![CDATA[반짝-이]]></word>
+			<word_unit>어휘</word_unit>
+			<word_type>고유어</word_type>
+		</wordInfo>
+		<senseInfo>
+			<sense_no>001</sense_no>
+			<pos>관·명</pos>
+			<type>일반어</type>
+			<definition><![CDATA[반짝이는 작은 조각.]]></definition>
+			<cat_info></cat_info>
+			<region_info></region_info>
+			<example_info><example><![CDATA[픽스처예문표지문자열]]></example><source><![CDATA[가상 출전]]></source></example_info>
+			<relation_info><word><![CDATA[엉뚱한-말001]]></word><type>비슷한말</type></relation_info>
+		</senseInfo>
+	</item>
+	<item>
+		<target_code>208</target_code>
+		<group_code>208</group_code>
+		<group_order>1</group_order>
+		<wordInfo>
+			<word><![CDATA[꽥꽥꽥]]></word>
+			<word_unit>어휘</word_unit>
+			<word_type>고유어</word_type>
+		</wordInfo>
+		<senseInfo>
+			<sense_no>001</sense_no>
+			<pos>명사</pos>
+			<type>방언</type>
+			<definition><![CDATA[‘꽥꽥’의 방언]]></definition>
+			<cat_info></cat_info>
+			<region_info><region>경남</region></region_info>
+			<example_info><example><![CDATA[픽스처예문표지문자열]]></example><source><![CDATA[가상 출전]]></source></example_info>
+			<relation_info><word><![CDATA[엉뚱한-말001]]></word><type>비슷한말</type></relation_info>
+		</senseInfo>
+	</item>
+	<item>
+		<target_code>209</target_code>
+		<group_code>209</group_code>
+		<group_order>1</group_order>
+		<wordInfo>
+			<word><![CDATA[뚝딱새002]]></word>
+			<word_unit>어휘</word_unit>
+			<word_type>고유어</word_type>
+		</wordInfo>
+		<senseInfo>
+			<sense_no>001</sense_no>
+			<pos>명사</pos>
+			<type>방언</type>
+			<definition><![CDATA[‘꽥꽥이’의 방언]]></definition>
+			<cat_info></cat_info>
+			<region_info><region>가상</region></region_info>
+		</senseInfo>
+	</item>
+	<item>
+		<target_code>210</target_code>
+		<group_code>210</group_code>
+		<group_order>1</group_order>
+		<wordInfo>
+			<word><![CDATA[뚝따새]]></word>
+			<word_unit>어휘</word_unit>
+			<word_type>고유어</word_type>
+		</wordInfo>
+		<senseInfo>
+			<sense_no>001</sense_no>
+			<pos>명사</pos>
+			<type>방언</type>
+			<definition><![CDATA[‘뚝딱새’의 방언]]></definition>
+			<cat_info></cat_info>
+			<region_info><region>가상</region></region_info>
+		</senseInfo>
+	</item>
+	<item>
+		<target_code>290</target_code>
+		<group_code>290</group_code>
+		<group_order>1</group_order>
+		<wordInfo>
+			<word><![CDATA[꽥돌]]></word>
+			<word_unit>어휘</word_unit>
+			<word_type>고유어</word_type>
+		</wordInfo>
+		<senseInfo>
+			<sense_no>001</sense_no>
+			<pos>명사</pos>
+			<type>방언</type>
+			<definition><![CDATA[‘꽥돌이’의 방언]]></definition>
+			<cat_info></cat_info>
+			<region_info><region>가상</region></region_info>
+		</senseInfo>
+	</item>
+	<item>
+		<target_code>291</target_code>
+		<group_code>291</group_code>
+		<group_order>1</group_order>
+		<wordInfo>
+			<word><![CDATA[꽥똘이]]></word>
+			<word_unit>어휘</word_unit>
+			<word_type>고유어</word_type>
+		</wordInfo>
+		<senseInfo>
+			<sense_no>001</sense_no>
+			<pos>명사</pos>
+			<type>북한어</type>
+			<definition><![CDATA[‘꽥돌’의 북한어]]></definition>
+			<cat_info></cat_info>
+			<region_info><region>가상</region></region_info>
+		</senseInfo>
+	</item>
+</channel>

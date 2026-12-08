@@ -1,0 +1,53 @@
+# 비밀 (CLAUDE.md §7)
+**/.env
+**/.env.*
+
+# 사전 원본 데이터 — 빌드된 인덱스만 배포
+core/data/raw/
+
+# Rust
+core/target/
+
+# Unity
+unity/WordChainBattle/[Ll]ibrary/
+unity/WordChainBattle/[Tt]emp/
+unity/WordChainBattle/[Oo]bj/
+unity/WordChainBattle/[Bb]uild/
+unity/WordChainBattle/[Bb]uilds/
+unity/WordChainBattle/[Ll]ogs/
+unity/WordChainBattle/[Uu]ser[Ss]ettings/
+*.csproj
+*.sln
+
+# Claude Code 로컬 설정
+.claude/settings.local.json
+
+# 내려받은 사전 압축 파일 (원본 데이터 — 커밋 금지)
+/*.zip
+core/data/staging/
+core/data/build/
+
+# 빌드 산출물 — 커밋 안 함 (2026-12-04 사용자 결정): scripts/build-native.sh, /dict-db-rebuild 로 다시 만든다
+unity/WordChainBattle/Assets/Plugins/Android/**/*.so
+unity/WordChainBattle/Assets/Plugins/Android/**/*.so.meta
+unity/WordChainBattle/Assets/Plugins/Editor/**/*.so
+unity/WordChainBattle/Assets/Plugins/Editor/**/*.so.meta
+unity/WordChainBattle/Assets/StreamingAssets/dict/
+unity/WordChainBattle/Assets/StreamingAssets/dict.meta
+
+# 원주체: 공식 라이선스 문서 확보 전 커밋하지 않음 (ADR-0038)
+unity/WordChainBattle/Assets/Fonts/Wonju/*.ttf
+unity/WordChainBattle/Assets/Fonts/Wonju/*.ttf.meta
+unity/WordChainBattle/Assets/Resources/Fonts/Wonju SDF.asset
+unity/WordChainBattle/Assets/Resources/Fonts/Wonju SDF.asset.meta
+
+# Android (ADR-0047)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.kotlin/
+android/app/src/main/jniLibs/
+android/app/src/main/assets/dict/
+# 원주체: 공식 라이선스 문서 확보 전 커밋하지 않음 (ADR-0046)
+android/app/src/main/res/font/wonju*.ttf

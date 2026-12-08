@@ -1,0 +1,36 @@
+[package]
+name = "wordchain-ffi"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "끝말잇기 배틀 규칙 엔진의 C ABI 어댑터 (docs/ffi-contract.md). JSON 변환·핸들 관리·오류 변환만 한다"
+
+[lib]
+name = "wordchain_ffi"
+# cdylib: Unity가 읽는 동적 라이브러리. rlib: tests/의 통합 테스트가 링크한다.
+# staticlib은 두지 않는다(Android 전용 — ADR-0001, docs/ffi-contract.md §10).
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wordchain-core = { workspace = true }
+# 대결 운전기(MatchDriver)와 명령 형(DriverCommand). 엔진 핸들이 든다(docs/ffi-contract.md §14.5).
+wordchain-ai = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# 사전 구현(SQLite). 쓰는 곳은 src/dict_open.rs 하나다.
+wordchain-dict = { workspace = true }
+
+[dev-dependencies]
+# 가짜 사전(FakeDictionary)은 테스트에서만 켠다. 앱 빌드에는 들어가지 않는다.
+wordchain-core = { workspace = true, features = ["test-support"] }
+
+# 이 크레이트는 작업 공간 lint를 상속하지 않는다(unsafe_code 금지를 풀 수 없다).
+# 아래는 작업 공간 값을 복제한 것이다. 작업 공간 값이 바뀌면 함께 고친다(docs/ffi-contract.md §1.1).
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+undocumented_unsafe_blocks = "deny"

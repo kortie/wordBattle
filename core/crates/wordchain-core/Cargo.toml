@@ -1,0 +1,26 @@
+[package]
+name = "wordchain-core"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "끝말잇기 배틀의 규칙 엔진: 명령·이벤트 타입, 단어 판정, 상태 머신, 타이머, 시작 단어 선택"
+
+[features]
+# 메모리 가짜 사전(`wordchain_core::test_support`)을 공개한다. 테스트·CLI 골격용이며 앱 빌드에는 켜지 않는다.
+test-support = []
+
+[dependencies]
+wordchain-hangul = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+rand_core = { workspace = true }
+rand_chacha = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+# 자기 자신을 개발 의존성으로 걸어 테스트·doctest에서 가짜 사전(test-support)을 켠다.
+# 외부 의존성이 늘지 않고, 일반 빌드(앱)에는 영향을 주지 않는다.
+wordchain-core = { path = ".", features = ["test-support"] }
+
+[lints]
+workspace = true

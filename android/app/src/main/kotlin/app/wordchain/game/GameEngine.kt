@@ -1,0 +1,137 @@
+package app.wordchain.game
+
+// 화면 쪽(game/·ui/)이 보는 엔진의 모양(포트).
+//
+// - 값은 모두 엔진(Rust)이 정한다. 여기에는 판정·끝글자·두음법칙·사전 조회가 없다(원칙 P1).
+// - 실제 엔진은 bridge/의 WordChainEngine(ffi-bridge 소유)이다. 둘을 잇는 것은 EngineAdapter.kt 한 파일뿐이다.
+// - 이름과 값은 docs/ffi-contract.md §3~§6과 §14(ABI 3 초안)를 따른다.
+
+/** 거절 사유 11종(ffi-contract §5.3 — 판정 순서대로). */
+enum class RejectReason {
+    InvalidInput,
+    TooShort,
+    WrongStartChar,
+    AlreadyUsed,
+    BannedWord,
+    NotInDictionary,
+    NotNoun,
+    ExcludedWordKind,
+    BannedCategory,
+    DeadEndWord,
+    DeadEndOnFirstMove,
+}
+
+/** 타격 원인(ffi-contract §5.5). */
+enum class HitCause { Timeout, GaveUp }
+
+/** 대결이 끝난 까닭(ffi-contract §5.7). Disconnected는 BLE 대결의 화면 전용 값(§14.7). */
+enum class EndReason { HitsReached, Forfeit, NoStartWord, Disconnected }
+
+/** 명령을 적용하지 않은 까닭(ffi-contract §5.8, §14.3). */
+enum class IgnoredReason { NotYourTurn, NoMatchInProgress, AiControlled }
+
+/** AI 난이도(ffi-contract §14.2의 level). */
+enum class AiLevel { Easy, Normal, Hard }
+
+/** 엔진 이벤트(ffi-contract §5). */
+sealed interface GameEvent {
+    data class MatchStarted(
+        val firstPlayer: Int,
+        val startWord: String,
+        val nextChars: List<String>,
+        val hitsToWin: Int,
+    ) : GameEvent
+
+    data class WordAccepted(
+        val player: Int,
+        val word: String,
+        val nextChars: List<String>,
+        val nextPlayer: Int,
+    ) : GameEvent
+
+    /** word는 엔진이 다시 보여도 된다고 정한 때만 실린다(ADR-0020·0024). */
+    data class WordRejected(val player: Int, val reason: RejectReason, val word: String?) : GameEvent
+
+    data class TimerWarning(val player: Int, val remainingMs: Long) : GameEvent
+
+    data class AttackHit(
+        val attacker: Int,
+        val defender: Int,
+        val hits: List<Int>,
+        val cause: HitCause,
+    ) : GameEvent
+
+    data class RoundReset(
+        val round: Int,
+        val firstPlayer: Int,
+        val startWord: String,
+        val nextChars: List<String>,
+    ) : GameEvent
+
+    /** winner는 엔진 값 그대로다. 화면은 reason으로만 승자 표시 여부를 정한다(ADR-0027). */
+    data class MatchEnded(val winner: Int?, val reason: EndReason, val hits: List<Int>) : GameEvent
+
+    data class CommandIgnored(val player: Int, val reason: IgnoredReason) : GameEvent
+}
+
+/** 응답의 턴 타이머(ffi-contract §3). 표시용이다 — 시간 초과는 이벤트로만 안다. */
+data class TurnTimer(val player: Int, val remainingMs: Long, val limitMs: Long)
+
+/** 엔진 응답. */
+sealed interface EngineReply {
+    data class Ok(val events: List<GameEvent>, val timer: TurnTimer?) : EngineReply
+
+    /** ok:false. code는 문자열 그대로(ffi-contract §14.8 — 모르는 code도 같은 안내). */
+    data class Failed(val code: String) : EngineReply
+
+    companion object {
+        const val CODE_NO_START_WORD = "no_start_word"
+    }
+}
+
+/** AI 자리 하나(ffi-contract §14.2 ai_players). */
+data class AiSeat(val player: Int, val level: AiLevel)
+
+/**
+ * start_match의 설정(ffi-contract §4.1, §14.2). Android가 고정으로 보내는 값은 기본값에 두었다.
+ * 선수 이름은 엔진에 보내지 않는다.
+ */
+data class StartConfig(
+    val hitsToWin: Int = 3,
+    val bannedWords: List<String> = emptyList(),
+    val bannedCategories: List<String> = emptyList(),
+    val dueumReverse: Boolean = false,
+    val allowDialect: Boolean = true,
+    val allowNorthKorean: Boolean = true,
+    val allowArchaic: Boolean = true,
+    val allowOpendictOnly: Boolean = true,
+    val seed: ULong,
+    val aiPlayers: List<AiSeat>,
+) {
+    /** 늘 "tank"(ADR-0045 — 엔진은 규칙에 쓰지 않는다). */
+    val battleMode: String get() = "tank"
+
+    /** 두음법칙 정방향은 늘 켬(ADR-0056) — 설정 항목이 없다. */
+    val dueumForward: Boolean get() = true
+
+    /**
+     * 한방단어는 늘 허용으로 보낸다 — 라운드 첫 수에서만 엔진이 dead_end_on_first_move로 막는다(ADR-0057, ADR-0025).
+     * 스위치가 없다.
+     */
+    val allowDeadEndWords: Boolean get() = true
+
+    /** 금지어가 로그에 남지 않게 가린다. */
+    override fun toString(): String =
+        "StartConfig(hitsToWin=$hitsToWin, bannedWords=<${bannedWords.size} hidden>, bannedCategories=$bannedCategories, " +
+            "dueumReverse=$dueumReverse, kinds=[$allowDialect,$allowNorthKorean,$allowArchaic,$allowOpendictOnly], " +
+            "seed=<hidden>, aiPlayers=$aiPlayers)"
+}
+
+/** 화면 쪽이 쓰는 엔진. 호출은 한 실행 흐름(화면 스레드)에서만 한다 — 겹치지 않는다(ffi-contract §8.1). */
+interface GameEngine : AutoCloseable {
+    fun startMatch(config: StartConfig): EngineReply
+    fun submitWord(player: Int, word: String): EngineReply
+    fun giveUpTurn(player: Int): EngineReply
+    fun tick(elapsedMs: Long): EngineReply
+    fun forfeit(player: Int): EngineReply
+}

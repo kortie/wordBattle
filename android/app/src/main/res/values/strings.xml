@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 앱 이름만 리소스에 둔다. 화면 문구는 game/GameText.kt 한 곳에 있다. -->
+    <string name="app_name">끝말잇기 배틀</string>
+</resources>

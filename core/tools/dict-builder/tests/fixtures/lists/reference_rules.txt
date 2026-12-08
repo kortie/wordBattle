@@ -1,0 +1,6 @@
+# 픽스처
+R-REF-DIALECT	방언
+R-REF-NORTH	북한어
+R-REF-ARCHAIC	옛말
+R-REF-SHORT	준말
+R-REF-STRONG	센말

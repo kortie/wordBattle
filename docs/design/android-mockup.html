@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<!--
+DESIGN TOKENS (Compose / XML 이식용) — 화이트 + 파스텔 스티커 토이 (v3, "배경은 하얀색으로, 좀 더 귀엽게" 반영)
+방향   : 흰 바탕 위에 둥근 파스텔 면 + 굵은 단색 테두리 + 납작한 아래쪽 오프셋(0 4dp 0). 광택·그라데이션·번짐 그림자 없음(매트·플랫).
+         차별점 = 얼굴 있는 풍선(작은 줄 곱슬, 살랑살랑 떠다님) + 터진 자리는 어디서나 점선 유령 윤곽 + 난이도마다 "똑똑해 보이는" AI 얼굴.
+colors : white #FFFFFF (화면 바탕) | canvas #F4F6FB (목업 페이지 바탕만) | ink #2E3140 (글자)
+         blue #2F6FCB (나·주 강조) | orange #BD520A (상대/AI) | mint #1C7C66 (주 버튼) | slate #6B7389 (보조 글자)
+         tint(옅은 면, 글자는 항상 ink): blueT #E4EEFF | orangeT #FFEBDB | mintT #DDF5EC | lilacT #EEE8FF | yellowT #FFF3C4
+         풍선 중립/결과 #9ADBC2 | AI 얼굴 #CDBFFA | 유령 윤곽 #8E98AE | 선 #D5DAE5 | 눌린 그림자: blue #1F4E96, orange #8A3A05, mint #135A49
+radius : chip 999dp(알약) | bubble 24dp(꼬리 모서리 8dp) | button 24dp | card 32dp | phone 36dp
+space  : 4 / 8 / 12 / 16 / 24dp, 화면 좌우 16dp
+type   : Wonju(제목·버튼·짧은 고정 라벨) title 44 / button 22 / label 18sp. Noto Sans KR 폴백(단어·입력·안내·닉네임) word 28 / body 18sp. 최소 18sp
+size   : 주요 버튼 >= 56dp, 터치 영역 >= 48dp, 풍선 34x51dp
+motion : 풍선 떠다님 3s ease-in-out 무한(위아래 4dp) | 풍선 터짐 900ms(부풀기 -> 사라짐 -> 파스텔 색종이 + "뿅") | 말풍선 220ms | 타이머 20s linear | 눌림 90ms
+a11y   : prefers-reduced-motion이면 떠다님·타이머 움직임·터짐 모두 생략(터진 자리는 즉시 점선 유령)
+
+CONTRAST (WCAG 상대휘도, 이 파일의 script가 콘솔에서 다시 계산)
+ 흰 글자 on 채움색:
+   white on blue   #2F6FCB = 4.93:1  (통과, 4.5)   -> 내기·선택된 닉네임
+   white on orange #BD520A = 4.80:1  (통과, 4.5)   -> 상대 쪽 채움(해당 시)
+   white on mint   #1C7C66 = 5.09:1  (통과, 4.5)   -> 주 버튼(AI와 대결, 대결 시작!, 한 번 더!, 같아요), 켜진 스위치
+   white on ink    #2E3140 = 12.89:1
+   (참고) 이전 시안의 주황 #C2570C는 4.504로 간신히 통과라 #BD520A로 어둡게 조정
+ ink(#2E3140) on 옅은 면: white 12.89 | blueT 11.03 | orangeT 11.14 | mintT 11.26 | lilacT 10.81 | yellowT 11.58 | AI얼굴 #CDBFFA 7.63
+ slate #6B7389 on white = 4.73:1 (보조 글자)
+ 유령 윤곽 #8E98AE on white = 2.90:1 (글자 아님, 장식 윤곽)
+말풍선은 옅은 면 + 단색 테두리 + ink 글자(흰 글자 없음)라 대비가 11:1 이상.
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>끝말잇기 배틀 — Android 목업 (v3 화이트·파스텔)</title>
+<style>
+@font-face { font-family: Wonju; src: url('../../unity/WordChainBattle/Assets/Fonts/Wonju/Wonju-Regular.ttf'); }
+:root{
+  --white:#fff; --canvas:#F4F6FB; --ink:#2E3140; --slate:#6B7389;
+  --blue:#2F6FCB; --blue-sh:#1F4E96; --orange:#BD520A; --orange-sh:#8A3A05; --mint:#1C7C66; --mint-sh:#135A49;
+  --blue-t:#E4EEFF; --orange-t:#FFEBDB; --mint-t:#DDF5EC; --lilac-t:#EEE8FF; --yellow-t:#FFF3C4;
+  --line:#D5DAE5; --ghost:#8E98AE;
+  --fx: Wonju, "Noto Sans KR", sans-serif;
+  --tx: "Noto Sans KR", system-ui, sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);color:var(--ink);font-family:var(--tx);font-size:18px;padding:24px}
+h1.page{font:400 24px var(--fx);margin-bottom:16px}
+.row{display:flex;flex-wrap:wrap;gap:24px 24px;align-items:flex-start}
+.cap{font:400 18px var(--fx);margin-bottom:8px}
+.phone{width:360px;height:780px;flex:none;border-radius:36px;background:var(--white);position:relative;overflow:hidden;
+  border:6px solid var(--ink);display:flex;flex-direction:column}
+.pad{padding:16px}
+.btn{font:400 22px var(--fx);min-height:56px;border:0;border-radius:24px;color:#fff;background:var(--mint);padding:0 24px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 0 var(--mint-sh);margin-bottom:4px;transition:transform 90ms,box-shadow 90ms}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--mint-sh)}
+.btn.blue{background:var(--blue);box-shadow:0 4px 0 var(--blue-sh)}
+.btn.ghost{background:var(--white);color:var(--ink);border:3px solid var(--line);box-shadow:0 4px 0 var(--line)}
+.btn.link{min-height:48px;background:none;box-shadow:none;color:var(--slate);font-size:18px;text-decoration:underline;text-underline-offset:4px;margin:0}
+
+/* balloons (JS가 SVG를 채움) */
+.bal{position:relative;width:34px;height:51px;flex:none;display:block}
+.bal svg{width:34px;height:51px;display:block;overflow:visible;animation:bob 3s ease-in-out infinite alternate;animation-delay:var(--d,0s)}
+.bal.gone svg{animation:none}
+.bal .b,.bal .s{transform-box:fill-box;transform-origin:center}
+.bals{display:flex;gap:6px;height:51px}
+@keyframes bob{from{transform:translateY(2px) rotate(-2deg)}to{transform:translateY(-3px) rotate(2deg)}}
+.bal .conf{position:absolute;left:17px;top:19px;width:0;height:0;pointer-events:none}
+.bal .conf s{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--k);opacity:0}
+.bal .conf s:nth-child(3n){border-radius:2px}
+.bal .pyong{position:absolute;left:50%;top:-30px;transform:translateX(-50%);font:700 22px var(--tx);color:var(--ink);opacity:0;white-space:nowrap}
+.bal.pop .b{animation:pop 320ms ease-out forwards}
+.bal.pop .s{animation:fade 200ms ease-out forwards}
+.bal.pop .conf s{animation:fly 700ms 160ms ease-out forwards}
+.bal.pop .pyong{animation:say 900ms ease-out forwards}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.25)}100%{transform:scale(0);opacity:0}}
+@keyframes fade{to{opacity:0}}
+@keyframes fly{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(240deg)}}
+@keyframes say{0%{opacity:0;transform:translate(-50%,6px) scale(.6)}25%{opacity:1;transform:translate(-50%,0) scale(1.1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-8px)}}
+.ai{display:block;flex:none}
+
+/* title */
+.title{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:16px;padding:24px}
+.cluster{display:flex;align-items:flex-end;gap:2px;height:150px}
+.cluster .bal{transform:scale(1.9);transform-origin:bottom center;margin:0 18px}
+.title h2{font:400 46px/1.15 var(--fx);color:var(--ink)}
+.title h2 span{color:var(--blue)} .title h2 em{font-style:normal;color:var(--orange)}
+.title .btn{width:100%}
+.stack{width:100%;display:flex;flex-direction:column;gap:12px;margin-top:16px}
+
+/* setup */
+.sec{font:400 22px var(--fx);margin:16px 0 8px;display:flex;align-items:center;gap:8px}
+.sec:first-child{margin-top:0}
+.diff{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dcard{background:var(--white);border:3px solid var(--line);border-radius:24px;padding:8px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;font:400 22px var(--fx);position:relative;min-height:100px;box-shadow:0 4px 0 var(--line);margin-bottom:4px}
+.dcard.sel{background:var(--blue-t);border-color:var(--blue);box-shadow:0 4px 0 var(--blue-sh)}
+.dcard.sel::after{content:"";position:absolute;top:-8px;right:-4px;width:24px;height:24px;border-radius:50%;background:var(--blue);
+  background-image:linear-gradient(#fff,#fff),linear-gradient(#fff,#fff);background-repeat:no-repeat;background-size:3px 8px,3px 14px;background-position:8px 10px,14px 5px;transform:rotate(0)}
+.dcard.sel::after{background-image:none}
+.dcard.sel i{position:absolute;top:-4px;right:2px;width:7px;height:12px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg);z-index:1}
+.tog{display:flex;justify-content:space-between;align-items:center;min-height:56px;background:var(--lilac-t);border-radius:24px;padding:0 16px;margin-bottom:8px;font:400 20px var(--fx)}
+.sw{width:56px;height:32px;border-radius:16px;background:#fff;border:3px solid var(--ghost);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--ghost)}
+.sw.on{background:var(--mint);border-color:var(--mint)} .sw.on::after{left:27px;background:#fff}
+.names{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chip{min-height:48px;padding:0 8px;border-radius:999px;background:var(--yellow-t);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;border:3px solid transparent}
+.chip.on{background:var(--blue);color:#fff}
+.chip.c2{background:var(--mint-t)} .chip.c3{background:var(--lilac-t)} .chip.c4{background:var(--orange-t)} .chip.c5{background:var(--blue-t)}
+
+/* bluetooth */
+.bt{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px 16px 16px;gap:16px}
+.bt h3{font:400 30px/1.25 var(--fx)}
+.bump{position:relative;width:280px;height:170px;margin:8px 0}
+.ph{position:absolute;top:20px;width:84px;height:140px;border-radius:22px;border:5px solid var(--ink);background:var(--white)}
+.ph::before{content:"";position:absolute;left:50%;top:8px;width:20px;height:5px;border-radius:3px;background:var(--line);transform:translateX(-50%)}
+.ph.l{left:30px;background:var(--blue-t);transform:rotate(-8deg);animation:bl 1.6s ease-in-out infinite alternate}
+.ph.r{right:30px;background:var(--orange-t);transform:rotate(8deg);animation:br 1.6s ease-in-out infinite alternate}
+@keyframes bl{to{transform:translateX(14px) rotate(-3deg)}} @keyframes br{to{transform:translateX(-14px) rotate(3deg)}}
+.ph b{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--white);border:4px solid var(--ink)}
+.ph.l b{border-color:var(--blue)} .ph.r b{border-color:var(--orange)}
+.wave{position:absolute;left:50%;top:70px;width:12px;height:12px;border-radius:50%;margin-left:-6px}
+.wave.a{background:var(--yellow-t);border:3px solid #E3B90B} .wave.b{margin-left:-24px;top:76px;width:8px;height:8px;background:var(--mint-t);border:3px solid var(--mint)} .wave.c{margin-left:14px;top:76px;width:8px;height:8px;background:var(--lilac-t);border:3px solid #8E73E8}
+.status{background:var(--yellow-t);border-radius:999px;padding:10px 20px;font-size:18px;font-weight:700;display:flex;gap:8px;align-items:center}
+.dots{display:inline-flex;gap:4px}
+.dots s{width:8px;height:8px;border-radius:50%;background:var(--slate);animation:dot 1.1s ease-in-out infinite}
+.dots s:nth-child(2){animation-delay:.18s}.dots s:nth-child(3){animation-delay:.36s}
+@keyframes dot{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-5px);opacity:1}}
+.code{background:var(--lilac-t);border-radius:32px;width:200px;height:170px;display:flex;align-items:center;justify-content:center;font:400 120px/1 var(--fx);color:var(--ink);letter-spacing:4px}
+.bt .btns{width:100%;display:flex;flex-direction:column;gap:12px;margin-top:auto}
+.bt .small .ph{transform:none;animation:none}
+
+/* battle */
+.top{background:var(--white);padding:12px 16px 8px;display:flex;justify-content:space-between;gap:8px;border-bottom:3px solid var(--line)}
+.pl{display:flex;flex-direction:column;gap:4px}
+.pl.r{align-items:flex-end}
+.pn{font:400 20px var(--fx);display:flex;align-items:center;gap:8px;height:30px}
+.dot{width:14px;height:14px;border-radius:50%}
+.timer{margin:12px 16px 0;height:18px;border-radius:9px;background:var(--blue-t);overflow:hidden}
+.timer span{display:block;height:100%;width:60%;background:var(--blue);border-radius:9px;animation:drain 20s linear infinite}
+@keyframes drain{from{width:100%}to{width:0}}
+.tlab{margin:4px 16px 0;font:400 18px var(--fx);display:flex;justify-content:space-between}
+.chat{flex:1;padding:10px 16px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.startw{align-self:center;background:var(--yellow-t);border-radius:999px;padding:6px 20px;font-size:22px;font-weight:700}
+.startw small{font:400 18px var(--fx);margin-right:8px}
+.msg{display:flex;gap:8px;align-items:flex-end;max-width:85%;animation:in 220ms ease-out}
+.msg.l{align-self:flex-start} .msg.r{align-self:flex-end}
+.msg .col{display:flex;flex-direction:column;gap:2px}
+.msg.r .col{align-items:flex-end}
+.msg em{font:400 18px var(--fx);font-style:normal;color:var(--slate)}
+.bub{padding:6px 22px;font-size:28px;line-height:1.3;font-weight:700;border-radius:24px;border:3px solid var(--blue);background:var(--blue-t)}
+.l .bub{border-bottom-left-radius:8px}
+.r .bub{border-color:var(--orange);background:var(--orange-t);border-bottom-right-radius:8px}
+@keyframes in{from{transform:translateY(8px)}to{transform:none}}
+.hint{align-self:center;background:var(--mint-t);border-radius:999px;padding:6px 18px;font-size:18px;font-weight:700}
+.sys{align-self:center;background:var(--lilac-t);border-radius:20px;padding:8px 16px;text-align:center;font-size:18px;line-height:1.4}
+.bar{background:var(--white);padding:10px 16px 14px;display:flex;flex-direction:column;gap:8px;border-top:3px solid var(--line)}
+.bar .in{display:flex;gap:8px}
+.field{flex:1;min-height:56px;border-radius:24px;background:var(--white);border:3px solid var(--line);padding:0 16px;display:flex;align-items:center;font-size:22px;font-weight:700}
+.cursor{width:3px;height:26px;background:var(--blue);margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.prev{align-self:center;min-height:48px;padding:0 20px;border-radius:999px;border:0;background:var(--yellow-t);font:400 18px var(--fx);color:var(--ink);cursor:pointer}
+.typing{display:flex;align-items:center;gap:8px}
+.typing .bub{display:flex;align-items:center;gap:12px;font-size:18px;padding:10px 18px}
+
+/* result */
+.res{flex:1;display:flex;flex-direction:column;gap:16px;padding:24px 16px;align-items:stretch;position:relative}
+.card{background:var(--mint-t);border-radius:32px;padding:24px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;position:relative;overflow:hidden}
+.card h3{font:400 36px/1.2 var(--fx)}
+.card.small{padding:16px;background:var(--lilac-t)}
+.card.small h3{font-size:24px}
+.card.warm{background:var(--orange-t)}
+.pair{display:flex;gap:24px;justify-content:center;font:400 18px var(--fx)}
+.pair>div{display:flex;flex-direction:column;align-items:center;gap:6px}
+.pair .nm{display:flex;align-items:center;gap:6px}
+.cf{position:absolute;width:10px;height:10px;border-radius:50%}
+.cf:nth-child(2n){border-radius:3px}
+.spacer{flex:1}
+.note{font-size:18px;color:var(--slate)}
+.panel{width:360px;background:var(--white);border:6px solid var(--line);border-radius:36px;padding:16px;display:flex;flex-direction:column;gap:12px}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .bal.pop .conf,.bal.pop .pyong{display:none}
+}
+</style>
+</head>
+<body>
+<h1 class="page">끝말잇기 배틀 — 화면 목업 (360×780, 화이트·파스텔)</h1>
+<div class="row">
+
+<!-- (a) Title -->
+<div><div class="cap">(a) 시작 화면</div>
+<div class="phone"><div class="title">
+  <div class="cluster" aria-hidden="true">
+    <span class="bal" data-c="blue" style="--d:0s"></span>
+    <span class="bal" data-c="yellow" style="--d:-1s;margin-bottom:22px"></span>
+    <span class="bal" data-c="orange" style="--d:-2s"></span>
+  </div>
+  <h2><span>끝말</span>잇기<br><em>배틀</em></h2>
+  <div class="stack">
+    <button class="btn" type="button">AI와 대결</button>
+    <button class="btn ghost" type="button">친구 폰과 대결</button>
+    <button class="btn link" type="button" style="align-self:center">자료 출처</button>
+  </div>
+</div></div></div>
+
+<!-- (b) AI setup -->
+<div><div class="cap">(b) AI 설정</div>
+<div class="phone"><div class="pad" style="flex:1;display:flex;flex-direction:column">
+  <div class="sec">AI 난이도</div>
+  <div class="diff">
+    <div class="dcard sel"><i></i><span class="ai" data-ai="1"></span>쉬움</div>
+    <div class="dcard"><span class="ai" data-ai="2"></span>보통</div>
+    <div class="dcard"><span class="ai" data-ai="3"></span>어려움</div>
+  </div>
+  <div class="sec">규칙</div>
+  <div class="tog">두음법칙 정방향<span class="sw on"></span></div>
+  <div class="tog">두음법칙 역방향<span class="sw"></span></div>
+  <div class="sec">내 이름</div>
+  <div class="names">
+    <div class="chip on">1번 선수</div><div class="chip c2">고래</div><div class="chip c3">병아리</div>
+    <div class="chip c4">거북이</div><div class="chip c5">딸기</div><div class="chip">토끼</div>
+    <div class="chip c3">포도</div><div class="chip c2">펭귄</div><div class="chip c4">다람쥐</div>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn" type="button">대결 시작!</button>
+</div></div></div>
+
+<!-- (c1) Bluetooth 찾는 중 -->
+<div><div class="cap">(c-1) 친구 폰 연결</div>
+<div class="phone"><div class="bt">
+  <h3>친구 폰과<br>살짝 부딪혀요</h3>
+  <div class="bump" aria-hidden="true">
+    <div class="ph l"><b></b></div><div class="ph r"><b></b></div>
+    <span class="wave a"></span><span class="wave b"></span><span class="wave c"></span>
+  </div>
+  <div class="status">친구 폰을 찾고 있어요<span class="dots"><s></s><s></s><s></s></span></div>
+  <div class="btns"><button class="btn ghost" type="button">취소</button></div>
+</div></div></div>
+
+<!-- (c2) Bluetooth 확인 -->
+<div><div class="cap">(c-2) 확인 숫자</div>
+<div class="phone"><div class="bt">
+  <h3>두 화면의 숫자가<br>같나요?</h3>
+  <div class="code" aria-label="확인 숫자 27">27</div>
+  <div class="btns">
+    <button class="btn" type="button">같아요</button>
+    <button class="btn ghost" type="button">달라요</button>
+  </div>
+</div></div></div>
+
+<!-- (d) Battle vs AI -->
+<div><div class="cap">(d) 대결 채팅 — AI</div>
+<div class="phone" id="battle">
+  <div class="top">
+    <div class="pl"><div class="pn"><span class="dot" style="background:var(--blue)"></span>1번 선수</div>
+      <div class="bals"><span class="bal" data-c="blue" style="--d:0s"></span><span class="bal" data-c="blue" style="--d:-.8s"></span><span class="bal" data-c="blue" style="--d:-1.6s"></span></div></div>
+    <div class="pl r"><div class="pn">AI<span class="ai" data-ai="1" data-s="28"></span></div>
+      <div class="bals"><span class="bal" data-c="orange" style="--d:-.4s"></span><span class="bal" data-c="orange" id="target" style="--d:-1.2s"></span><span class="bal gone" data-c="orange" data-g="1"></span></div></div>
+  </div>
+  <div class="timer"><span style="animation:none;width:60%"></span></div>
+  <div class="tlab"><span>남은 시간</span><span>12초</span></div>
+  <div class="chat">
+    <div class="startw"><small>시작 단어:</small>사과</div>
+    <div class="msg l"><div class="col"><em>1번 선수</em><div class="bub">과자</div></div></div>
+    <div class="msg r"><span class="ai" data-ai="1" data-s="40"></span><div class="col"><em>AI</em><div class="bub">자전거</div></div></div>
+    <div class="hint">거로 시작해요</div>
+    <div class="sys">아쉬워요! 사전에 없는 단어예요 📖</div>
+  </div>
+  <div class="bar">
+    <button class="prev" id="playPop" type="button">풍선 터뜨리기 미리보기</button>
+    <div class="in"><div class="field">거<span class="cursor"></span></div><button class="btn blue" type="button" style="margin:0">내기</button></div>
+    <button class="btn ghost" type="button" style="margin:0 0 4px">모르겠어요</button>
+  </div>
+</div></div>
+
+<!-- (e) Result -->
+<div><div class="cap">(e) 결과</div>
+<div class="phone"><div class="res">
+  <div class="card">
+    <i class="cf" style="left:20px;top:18px;background:#FFB3C7"></i><i class="cf" style="right:26px;top:30px;background:#FFD966"></i>
+    <i class="cf" style="left:44px;top:60px;background:#8DB8FF"></i><i class="cf" style="right:52px;top:12px;background:#B9A6F5"></i>
+    <i class="cf" style="right:16px;top:74px;background:#9ADBC2"></i><i class="cf" style="left:14px;top:92px;background:#FFB98A"></i>
+    <h3 style="margin-top:12px">내가<br>이겼어요!</h3>
+    <div class="pair">
+      <div><span class="nm">나</span><div class="bals"><span class="bal" data-c="neutral" style="--d:0s"></span><span class="bal" data-c="neutral" style="--d:-1s"></span><span class="bal gone" data-c="neutral" data-g="1"></span></div></div>
+      <div><span class="nm"><span class="ai" data-ai="1" data-s="24"></span>AI</span><div class="bals"><span class="bal gone" data-c="neutral" data-g="1"></span><span class="bal gone" data-c="neutral" data-g="1"></span><span class="bal gone" data-c="neutral" data-g="1"></span></div></div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn" type="button">한 번 더!</button>
+  <button class="btn ghost" type="button">처음으로</button>
+</div></div></div>
+
+<!-- (f) 승자 없는 종료 변형 -->
+<div><div class="cap">(f) 승자 없는 종료 · 연결 끊김</div>
+<div class="phone"><div class="res">
+  <div class="card small">
+    <h3>그만하기로<br>대결이 끝났어요</h3>
+    <div class="pair">
+      <div><span class="nm">나</span><div class="bals"><span class="bal" data-c="neutral" style="--d:0s"></span><span class="bal" data-c="neutral" style="--d:-1s"></span><span class="bal" data-c="neutral" style="--d:-2s"></span></div></div>
+      <div><span class="nm"><span class="ai" data-ai="1" data-s="24"></span>AI</span><div class="bals"><span class="bal" data-c="neutral" style="--d:-.5s"></span><span class="bal" data-c="neutral" style="--d:-1.5s"></span><span class="bal gone" data-c="neutral" data-g="1"></span></div></div>
+    </div>
+  </div>
+  <button class="btn ghost" type="button">처음으로</button>
+  <div class="card small warm">
+    <h3>연결이 끊겨서<br>대결이 끝났어요</h3>
+    <div class="pair">
+      <div><span class="nm">나</span><div class="bals"><span class="bal" data-c="neutral" style="--d:0s"></span><span class="bal" data-c="neutral" style="--d:-1s"></span><span class="bal gone" data-c="neutral" data-g="1"></span></div></div>
+      <div><span class="nm">친구</span><div class="bals"><span class="bal" data-c="neutral" style="--d:-.5s"></span><span class="bal gone" data-c="neutral" data-g="1"></span><span class="bal gone" data-c="neutral" data-g="1"></span></div></div>
+    </div>
+  </div>
+  <button class="btn ghost" type="button">처음으로</button>
+</div></div></div>
+
+<!-- (g) AI 차례 상태 조각 -->
+<div><div class="cap">(g) AI 차례 상태 조각</div>
+<div class="panel">
+  <div class="msg r" style="align-self:flex-start">
+    <span class="ai" data-ai="1" data-s="40"></span>
+    <div class="col"><em>AI</em><div class="bub" style="padding:10px 18px"><span class="dots" aria-hidden="true"><s></s><s></s><s></s></span></div></div>
+  </div>
+  <div class="hint" style="align-self:flex-start">AI가 생각 중이에요…</div>
+</div></div>
+
+</div>
+<script>
+(function(){
+  var COL={blue:'#2F6FCB',orange:'#BD520A',neutral:'#9ADBC2',yellow:'#FFD966'};
+  function balloon(c,gone){
+    var col=COL[c]||c, dark=(c==='neutral'||c==='yellow'), eye=dark?'#2E3140':'#fff';
+    if(gone) return '<svg viewBox="0 0 40 60" aria-hidden="true"><ellipse cx="20" cy="19" rx="16" ry="18" fill="none" stroke="#8E98AE" stroke-width="2.5" stroke-dasharray="4 4"/><path d="M20 40 C20 46 12 46 14 50 C16 54 24 52 20 58" fill="none" stroke="#D5DAE5" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round"/></svg>';
+    return '<svg viewBox="0 0 40 60" aria-hidden="true"><g class="s"><path d="M20 40 C20 46 12 46 14 50 C16 54 24 52 20 58" fill="none" stroke="'+col+'" stroke-width="2" stroke-linecap="round"/></g>'+
+      '<g class="b"><ellipse cx="20" cy="19" rx="16" ry="18" fill="'+col+'"/><path d="M16.5 38 L23.5 38 L20 42 Z" fill="'+col+'"/>'+
+      '<circle cx="14" cy="19" r="2.4" fill="'+eye+'"/><circle cx="26" cy="19" r="2.4" fill="'+eye+'"/>'+
+      '<path d="M15.5 25 Q20 30 24.5 25" fill="none" stroke="'+eye+'" stroke-width="2" stroke-linecap="round"/>'+
+      '<ellipse cx="10" cy="24" rx="3" ry="2" fill="#FFB3C7" opacity=".85"/><ellipse cx="30" cy="24" rx="3" ry="2" fill="#FFB3C7" opacity=".85"/></g></svg>';
+  }
+  function ai(l,s){
+    var g='';
+    if(l===3) g='<circle cx="22" cy="33" r="8" fill="#fff" stroke="#2E3140" stroke-width="2.5"/><circle cx="38" cy="33" r="8" fill="#fff" stroke="#2E3140" stroke-width="2.5"/><path d="M30 33h0" stroke="#2E3140" stroke-width="2.5"/><path d="M14 32 L9 30 M46 32 L51 30" stroke="#2E3140" stroke-width="2.5" stroke-linecap="round"/>';
+    if(l===2) g='<path d="M17 25 Q22 22 27 25 M33 25 Q38 22 43 25" fill="none" stroke="#2E3140" stroke-width="2.5" stroke-linecap="round"/>';
+    var eyes = '<circle cx="22" cy="'+(l===2?'33':'33')+'" r="3" fill="#2E3140"/><circle cx="38" cy="33" r="3" fill="#2E3140"/>';
+    var ant = l===1 ? '<circle cx="30" cy="6" r="3.5" fill="#FFD966"/>' : l===2 ? '<circle cx="30" cy="6" r="4.5" fill="#FFD966"/><circle cx="25" cy="8" r="0"/>' : '<path d="M30 14 V8" stroke="#2E3140" stroke-width="2.5" stroke-linecap="round"/><path d="M30 1 l2.2 4.2 4.6.7-3.4 3.2.9 4.6-4.3-2.3-4.3 2.3.9-4.6-3.4-3.2 4.6-.7z" fill="#FFD966" transform="translate(0 -1) scale(.9) translate(3 1)"/>';
+    var antline = l===3 ? '' : '<path d="M30 14 V9" stroke="#2E3140" stroke-width="2.5" stroke-linecap="round"/>';
+    return '<svg viewBox="0 0 60 60" width="'+s+'" height="'+s+'" aria-hidden="true">'+antline+ant+
+      '<circle cx="6" cy="34" r="4" fill="#B9A6F5"/><circle cx="54" cy="34" r="4" fill="#B9A6F5"/>'+
+      '<rect x="8" y="14" width="44" height="40" rx="17" fill="#CDBFFA"/>'+g+(l===3?'<circle cx="22" cy="33" r="2.6" fill="#2E3140"/><circle cx="38" cy="33" r="2.6" fill="#2E3140"/>':eyes)+
+      '<path d="M24 43 Q30 49 36 43" fill="none" stroke="#2E3140" stroke-width="2.5" stroke-linecap="round"/>'+
+      '<ellipse cx="15" cy="42" rx="3.5" ry="2.2" fill="#FFB3C7"/><ellipse cx="45" cy="42" rx="3.5" ry="2.2" fill="#FFB3C7"/></svg>';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.bal'),function(e){
+    var g=e.classList.contains('gone')||e.dataset.g; e.dataset.col=e.dataset.c; e.innerHTML=balloon(e.dataset.c,g);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.ai'),function(e){e.innerHTML=ai(+e.dataset.ai,+(e.dataset.s||56));});
+
+  // 풍선 터뜨리기 미리보기: AI의 가운데 풍선이 뿅 터졌다가 원래대로 돌아온다.
+  var t=document.getElementById('target'), btn=document.getElementById('playPop');
+  var cols=['#FFB3C7','#FFD966','#9ADBC2','#B9A6F5','#8DB8FF','#FFB98A'], busy=false;
+  btn.addEventListener('click',function(){
+    if(busy) return; busy=true;
+    var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var orig=t.innerHTML;
+    if(!reduce){
+      t.insertAdjacentHTML('beforeend','<div class="conf"></div><div class="pyong">뿅</div>');
+      var c=t.querySelector('.conf');
+      for(var n=0;n<12;n++){var a=n/12*6.283,s=document.createElement('s');
+        s.style.setProperty('--x',Math.round(Math.cos(a)*36)+'px');s.style.setProperty('--y',Math.round(Math.sin(a)*36-6)+'px');
+        s.style.setProperty('--k',cols[n%cols.length]);c.appendChild(s);}
+      void t.offsetWidth; t.classList.add('pop');
+    } else { t.classList.add('gone'); t.innerHTML=balloon('orange',true); }
+    setTimeout(function(){t.className='bal';t.innerHTML=orig;t.querySelectorAll('.conf,.pyong').forEach(function(x){x.remove()});busy=false;},reduce?700:1500);
+  });
+
+  // 대비 재계산
+  function L(h){var c=[1,3,5].map(function(i){var x=parseInt(h.substr(i,2),16)/255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
+  function R(a,b){var x=L(a),y=L(b);return ((Math.max(x,y)+.05)/(Math.min(x,y)+.05)).toFixed(2)}
+  console.table({'white/blue':R('#FFFFFF','#2F6FCB'),'white/orange':R('#FFFFFF','#BD520A'),'white/mint':R('#FFFFFF','#1C7C66'),'ink/blueT':R('#2E3140','#E4EEFF'),'ink/orangeT':R('#2E3140','#FFEBDB'),'ink/mintT':R('#2E3140','#DDF5EC'),'ink/lilacT':R('#2E3140','#EEE8FF'),'ink/yellowT':R('#2E3140','#FFF3C4')});
+})();
+</script>
+</body>
+</html>

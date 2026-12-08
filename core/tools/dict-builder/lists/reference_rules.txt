@@ -1,0 +1,24 @@
+# 참조어 상속 규칙 (docs/categories.md §4)
+# 형식: 규칙ID<TAB>관계말
+# 뜻풀이가 "‘X’의 <관계말>" 꼴(‘X’가 여러 개면 모두)이면, 그 단어는 X의 안전 카테고리(5종)를 물려받는다.
+# 관계말은 긴 것부터 맞춘다. 같은 대상을 다른 꼴로 적은 말이므로 recall 우선으로 넓게 둔다.
+R-REF-DIALECT	방언
+R-REF-NORTH	북한어
+R-REF-ARCHAIC	옛말
+R-REF-SHORT	준말
+R-REF-FULL	본말
+R-REF-ORIG	원말
+R-REF-WRONG	잘못
+R-REF-NONSTD	비표준어
+R-REF-VARIANT	변한말
+R-REF-STRONG	센말
+R-REF-ASPIRATED	거센말
+R-REF-WEAK	여린말
+R-REF-BIG	큰말
+R-REF-SMALL	작은말
+R-REF-HONOR	높임말
+R-REF-HUMBLE	낮춤말
+R-REF-ROOT	어근
+R-REF-OLDTERM	전 용어
+R-REF-REFINED	순화어
+R-REF-TRANSLIT	음역어

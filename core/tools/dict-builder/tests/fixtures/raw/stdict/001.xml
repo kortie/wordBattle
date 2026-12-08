@@ -1,0 +1,342 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channel>
+	<title>사전 검색</title>
+	<lastBuildDate>20260101 00:00:00</lastBuildDate>
+	<total>15</total>
+	<item>
+		<target_code>1</target_code>
+		<word_info>
+			<word><![CDATA[나무01]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>명사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>101</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[줄기가 단단한 여러해살이 식물.]]></definition>
+						<definition_original><![CDATA[줄기가 단단한 여러해살이 식물.]]></definition_original>
+						<cat_info><cat>식물</cat></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>2</target_code>
+		<word_info>
+			<word><![CDATA[나무-집01]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>명사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>102</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[나무로 지은 집.]]></definition>
+						<definition_original><![CDATA[나무로 지은 집.]]></definition_original>
+						<cat_info></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>3</target_code>
+		<word_info>
+			<word><![CDATA[사과01]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>명사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>103</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[사과나무의 열매.]]></definition>
+						<definition_original><![CDATA[사과나무의 열매.]]></definition_original>
+						<cat_info><cat>식물</cat></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>4</target_code>
+		<word_info>
+			<word><![CDATA[사과02]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>명사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>104</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[자기의 잘못을 인정하고 용서를 빎.]]></definition>
+						<definition_original><![CDATA[자기의 잘못을 인정하고 용서를 빎.]]></definition_original>
+						<cat_info></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>5</target_code>
+		<word_info>
+			<word><![CDATA[달리다01]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>동사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>105</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[빨리 움직여 가다.]]></definition>
+						<definition_original><![CDATA[빨리 움직여 가다.]]></definition_original>
+						<cat_info></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>6</target_code>
+		<word_info>
+			<word><![CDATA[한강]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>명사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>106</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[서울을 가로질러 흐르는 강.]]></definition>
+						<definition_original><![CDATA[서울을 가로질러 흐르는 강.]]></definition_original>
+						<cat_info><cat>지명</cat></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>7</target_code>
+		<word_info>
+			<word><![CDATA[홍길동]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>명사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>107</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[옛 소설의 주인공 이름.]]></definition>
+						<definition_original><![CDATA[옛 소설의 주인공 이름.]]></definition_original>
+						<cat_info><cat>인명</cat></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>8</target_code>
+		<word_info>
+			<word><![CDATA[꽥꽥이]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>명사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>108</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[시끄러운 사람을 속되게 이르는 말.]]></definition>
+						<definition_original><![CDATA[시끄러운 사람을 속되게 이르는 말.]]></definition_original>
+						<cat_info></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>9</target_code>
+		<word_info>
+			<word><![CDATA[윗몸^일으키기]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>명사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>109</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[누워서 윗몸을 일으키는 운동.]]></definition>
+						<definition_original><![CDATA[누워서 윗몸을 일으키는 운동.]]></definition_original>
+						<cat_info><cat>체육</cat></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>10</target_code>
+		<word_info>
+			<word><![CDATA[러셀·아인슈타인^선언]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>명사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>110</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[어떤 선언.]]></definition>
+						<definition_original><![CDATA[어떤 선언.]]></definition_original>
+						<cat_info><cat>역사</cat></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>11</target_code>
+		<word_info>
+			<word><![CDATA[가01]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>명사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>111</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[어떤 것의 둘레.]]></definition>
+						<definition_original><![CDATA[어떤 것의 둘레.]]></definition_original>
+						<cat_info></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>12</target_code>
+		<word_info>
+			<word><![CDATA[나무 집]]></word>
+			<word_unit>구</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>품사 없음</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>112</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[구 단위 항목.]]></definition>
+						<definition_original><![CDATA[구 단위 항목.]]></definition_original>
+						<cat_info></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>13</target_code>
+		<word_info>
+			<word><![CDATA[따위]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>의존 명사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>113</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[앞에 나온 것과 같은 종류.]]></definition>
+						<definition_original><![CDATA[앞에 나온 것과 같은 종류.]]></definition_original>
+						<cat_info></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>14</target_code>
+		<word_info>
+			<word><![CDATA[꿀꿀이]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>명사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>114</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[‘꽥꽥이’의 준말.]]></definition>
+						<definition_original><![CDATA[‘꽥꽥이’의 준말.]]></definition_original>
+						<cat_info></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>15</target_code>
+		<word_info>
+			<word><![CDATA[염화-물]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>명사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>115</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[염소와 다른 원소의 화합물.]]></definition>
+						<definition_original><![CDATA[염소와 다른 원소의 화합물.]]></definition_original>
+						<cat_info><cat>화학</cat></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+	<item>
+		<target_code>90</target_code>
+		<word_info>
+			<word><![CDATA[꽥-돌이]]></word>
+			<word_unit>단어</word_unit>
+			<word_type>고유어</word_type>
+			<pos_info>
+				<pos>명사</pos>
+				<comm_pattern_info>
+					<sense_info>
+						<sense_code>190</sense_code>
+						<type>일반어</type>
+						<definition><![CDATA[‘꽥꽥이01「1」’의 센말.]]></definition>
+						<definition_original><![CDATA[‘꽥꽥이01「1」’의 센말.]]></definition_original>
+						<cat_info></cat_info>
+						<example_info><example><![CDATA[픽스처예문표지문자열]]></example></example_info>
+					</sense_info>
+				</comm_pattern_info>
+			</pos_info>
+		</word_info>
+	</item>
+</channel>

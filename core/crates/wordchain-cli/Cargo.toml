@@ -1,0 +1,20 @@
+[package]
+name = "wordchain-cli"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "끝말잇기 배틀 규칙 엔진을 터미널에서 2인 핫시트로 돌려 보고, AI끼리의 대결로 난이도 승률을 재는 도구 (앱에 들어가지 않음)"
+
+[dependencies]
+wordchain-core = { workspace = true }
+# AI 상대와 AI끼리의 시뮬레이션(`simulate` — ADR-0051)
+wordchain-ai = { workspace = true }
+# 실제 사전(SQLite). 쓰는 곳은 src/main.rs의 사전 열기와 실제 DB 확인 테스트뿐이다(docs/architecture.md §3).
+wordchain-dict = { workspace = true }
+clap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

@@ -210,7 +210,6 @@ internal class ProximityNearbyGateway(
             client?.let { if (!it.state.value.sessionOver) it.onSessionEnded() }
             return
         }
-        val me = gc.me().id
         val core = NearbyClientCore(monotonic, name.display) { bytes ->
             // 결과는 view로 본다. 보내지 못한 행동(끊김·속도 제한)은 버린다 — 다시 누르면 된다.
             scope.launch { gc.sendAction(bytes) }
@@ -221,7 +220,11 @@ internal class ProximityNearbyGateway(
         clientJobs += scope.launch { gc.events.collect { core.onCue(it.data) } }
         clientJobs += scope.launch {
             gc.participants.collect { list ->
-                core.onParticipants(list.firstOrNull { it.id != me && it.role == Role.Player }?.displayName)
+                // 합류하는 쪽은 WELCOME 전에 me()가 예외를 던진다 — 아직이면 상대를 정하지 않고 다음 명단을 기다린다.
+                val me = runCatching { gc.me().id }.getOrNull()
+                core.onParticipants(
+                    if (me == null) null else list.firstOrNull { it.id != me && it.role == Role.Player }?.displayName,
+                )
             }
         }
         clientJobs += scope.launch {

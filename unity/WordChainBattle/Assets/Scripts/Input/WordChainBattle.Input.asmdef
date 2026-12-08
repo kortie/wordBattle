@@ -1,0 +1,14 @@
+{
+    "name": "WordChainBattle.Input",
+    "rootNamespace": "WordChainBattle.Input",
+    "references": ["WordChainBattle.Battle", "Unity.TextMeshPro", "UnityEngine.UI"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

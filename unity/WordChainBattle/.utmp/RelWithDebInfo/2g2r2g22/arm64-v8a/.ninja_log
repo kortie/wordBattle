@@ -1,0 +1,23 @@
+# ninja log v5
+0	3036	1796374742232935705	GameActivity/CMakeFiles/game.dir/UGAApplication.cpp.o	14ffdec72dfc2d4b
+14	239	1796374739442906613	FramePacing/CMakeFiles/swappywrapper.dir/UnitySwappyWrapper.cpp.o	61724ed388131d0f
+8	2035	1796374741228925230	GameActivity/CMakeFiles/game.dir/UGAInputKeyEvent.cpp.o	62841f6869eb37ff
+7	2867	1796374742054933847	GameActivity/CMakeFiles/game.dir/UGAInput.cpp.o	8ffd23dd1c887b37
+1	2103	1796374741296925939	GameActivity/CMakeFiles/game.dir/UGAConfiguration.cpp.o	1e7f5e2c93a5decc
+5	2117	1796374741310926086	GameActivity/CMakeFiles/game.dir/UGAEntry.cpp.o	7720abd7b5894370
+3	2210	1796374741405927077	GameActivity/CMakeFiles/game.dir/UGADebug.cpp.o	86aef1ce84a0008e
+3036	3095	1796374742298936394	/home/kortie/Workspace/private/wordBattle/unity/WordChainBattle/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/2g2r2g22/obj/arm64-v8a/libgame.so	163173853add3ac9
+9	2141	1796374741338926378	GameActivity/CMakeFiles/game.dir/UGAInputMotionEvent.cpp.o	f92b28a549f0e8f8
+240	428	1796374739613908395	/home/kortie/Workspace/private/wordBattle/unity/WordChainBattle/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/2g2r2g22/obj/arm64-v8a/libswappywrapper.so	bb2f0eedeb8a6fc2
+10	2390	1796374741584928944	GameActivity/CMakeFiles/game.dir/UGASoftKeyboard.cpp.o	c14df13ea36ba7a6
+16	258	1796375093470920123	FramePacing/CMakeFiles/swappywrapper.dir/UnitySwappyWrapper.cpp.o	15541f5a2889d1a0
+258	369	1796375093571922110	/home/kortie/Workspace/private/wordBattle/unity/WordChainBattle/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/2g2r2g22/obj/arm64-v8a/libswappywrapper.so	de0149a85c229707
+11	2097	1796375095300528598	GameActivity/CMakeFiles/game.dir/UGAEntry.cpp.o	7877a77093bf8094
+10	2161	1796375095367435892	GameActivity/CMakeFiles/game.dir/UGADebug.cpp.o	8b75ca653176be60
+13	2181	1796375095382542679	GameActivity/CMakeFiles/game.dir/UGAInputKeyEvent.cpp.o	1a4b8e3e8ae55697
+9	2185	1796375095389124135	GameActivity/CMakeFiles/game.dir/UGAConfiguration.cpp.o	80ea98085a3028ba
+14	2212	1796375095416004451	GameActivity/CMakeFiles/game.dir/UGAInputMotionEvent.cpp.o	cbf2b70c01f79e7c
+15	2429	1796375095636602193	GameActivity/CMakeFiles/game.dir/UGASoftKeyboard.cpp.o	13be176839218ec
+12	2806	1796375096007586098	GameActivity/CMakeFiles/game.dir/UGAInput.cpp.o	6dd6ff762f530116
+8	3050	1796375096253521862	GameActivity/CMakeFiles/game.dir/UGAApplication.cpp.o	e3ae4f86c9c08395
+3050	3100	1796375096312955208	/home/kortie/Workspace/private/wordBattle/unity/WordChainBattle/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/2g2r2g22/obj/arm64-v8a/libgame.so	cf348dcb354994a9

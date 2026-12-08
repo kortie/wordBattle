@@ -1,0 +1,14 @@
+{
+    "name": "WordChainBattle.Game",
+    "rootNamespace": "WordChainBattle.Game",
+    "references": ["WordChainBattle.Bridge", "WordChainBattle.Battle"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

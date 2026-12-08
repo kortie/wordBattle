@@ -1,0 +1,1 @@
+/home/kortie/Workspace/private/wordBattle/unity/WordChainBattle/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/2g2r2g22/obj/arm64-v8a

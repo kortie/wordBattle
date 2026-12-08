@@ -51,3 +51,13 @@ android/app/src/main/jniLibs/
 android/app/src/main/assets/dict/
 # 원주체: 공식 라이선스 문서 확보 전 커밋하지 않음 (ADR-0046)
 android/app/src/main/res/font/wonju*.ttf
+
+# 서명 키 (Play 업로드 키는 ~/keys, 커밋 금지)
+keystore.properties
+*.jks
+*.keystore
+
+# IDE·기기 로그
+.idea/
+android/.idea/
+android/.galaxy/

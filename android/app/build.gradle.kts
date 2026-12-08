@@ -1,3 +1,5 @@
+import java.util.Properties
+
 // 앱 모듈 (ADR-0047: :app 하나, 패키지 bridge / game / ui 로 나눈다)
 plugins {
     alias(libs.plugins.android.application)
@@ -44,8 +46,24 @@ android {
     // 원주체(Wonju)는 라이선스 미확인이라 커밋하지 않는다 (ADR-0046, .gitignore의 res/font/wonju*.ttf).
     // 코드는 리소스를 이름으로 찾으므로 파일이 없어도 빌드된다 — 그때는 Noto Sans KR Bold로 그린다.
 
+    // Google Play 업로드 키. android/keystore.properties(→ ~/keys)와 키 파일은 커밋하지 않는다.
+    // 파일이 없으면 release는 서명되지 않은 채로 빌드된다.
+    val keystoreFile = rootProject.file("keystore.properties")
+    if (keystoreFile.exists()) {
+        val keystore = Properties().apply { keystoreFile.reader().use(::load) }
+        signingConfigs {
+            create("upload") {
+                storeFile = rootProject.file(keystore.getProperty("storeFile"))
+                storePassword = keystore.getProperty("storePassword")
+                keyAlias = keystore.getProperty("keyAlias")
+                keyPassword = keystore.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("upload")
             // 코드 줄이기(R8, ADR-0055 §확인 필요): 암호 라이브러리(bcprov)가 커서 쓰지 않는 클래스를 지운다.
             // 리소스 줄이기는 켜지 않는다 — 원주체 글꼴을 이름으로 찾는다(위 주석).
             isMinifyEnabled = true

@@ -1,6 +1,6 @@
 # ADR-0007: 초기 의존성 묶음 채택
 
-- 상태: 승인(Accepted) — **일부 대체됨 → [ADR-0012](ADR-0012-dict-builder-dependencies-quick-xml-sha2.md)** (다운로드 클라이언트 `ureq`는 도입하지 않음, 원본 파서는 `quick-xml`로 확정, `sha2` 추가). **일부 대체됨(2026-12-07) → [ADR-0042](ADR-0042-ui-toolkit-jetpack-compose-and-android-dependencies.md)** (Unity 패키지 부분 → Android 의존성). 보완 → [ADR-0043](ADR-0043-kotlin-rust-boundary-jni-crate-abi-2-unchanged.md) (`jni`), [ADR-0050](ADR-0050-ai-opponent-wordchain-ai-crate-and-contract.md) (`rand_core`·`rand_chacha`를 `wordchain-ai`에서도 씀), [ADR-0055](ADR-0055-dependency-ble-proximity-library-vendored-aar-no-qr.md) (BLE 라이브러리)
+- 상태: 승인(Accepted) — 보완 → [ADR-0064](ADR-0064-experience-points-and-levels.md)(새 크레이트 `wordchain-progress`, 외부 의존성 없음, 2026-12-09). 이전 메모: — **일부 대체됨 → [ADR-0012](ADR-0012-dict-builder-dependencies-quick-xml-sha2.md)** (다운로드 클라이언트 `ureq`는 도입하지 않음, 원본 파서는 `quick-xml`로 확정, `sha2` 추가). **일부 대체됨(2026-12-07) → [ADR-0042](ADR-0042-ui-toolkit-jetpack-compose-and-android-dependencies.md)** (Unity 패키지 부분 → Android 의존성). 보완 → [ADR-0043](ADR-0043-kotlin-rust-boundary-jni-crate-abi-2-unchanged.md) (`jni`), [ADR-0050](ADR-0050-ai-opponent-wordchain-ai-crate-and-contract.md) (`rand_core`·`rand_chacha`를 `wordchain-ai`에서도 씀), [ADR-0055](ADR-0055-dependency-ble-proximity-library-vendored-aar-no-qr.md) (BLE 라이브러리)
 - 날짜: 2026-12-03
 - 결정자: 사용자 결정 (2026-12-03, 오케스트레이터 전달. `CLAUDE.md` §8, `adr-writer` 스킬 §5의 추천 의존성 목록 채택)
 - 관련 요구사항: R6 (오프라인), 불변식(결정론적 코어, 설계에 없는 의존성 금지)

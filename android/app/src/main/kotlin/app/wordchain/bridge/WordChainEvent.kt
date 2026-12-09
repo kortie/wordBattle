@@ -36,6 +36,8 @@ data class MatchStarted(
  * @property word 정규화된 표기.
  * @property nextChars 다음 단어의 허용 첫 글자 목록(1~3개). 계산하지 않고 이 값을 표시한다.
  * @property nextPlayer 다음 턴을 가진 자리.
+ * @property deadEnd 이을 단어가 없는 한방단어인가(ABI 4, 계약 §15.2). 표시용이다 — 판정·턴 흐름과 상관없다.
+ *   엔진이 늘 싣는다. 기본값 `false`는 코드에서 만들 때(시험 등)만 쓰인다.
  */
 @Serializable
 @SerialName("word_accepted")
@@ -44,6 +46,7 @@ data class WordAccepted(
     val word: String,
     @SerialName("next_chars") val nextChars: List<String>,
     @SerialName("next_player") val nextPlayer: Int,
+    @SerialName("dead_end") val deadEnd: Boolean = false,
 ) : WordChainEvent {
     init {
         requirePlayer(player)

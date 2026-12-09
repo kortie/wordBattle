@@ -15,46 +15,48 @@ fn remaining(g: &Game) -> u32 {
     g.timer().remaining_ms
 }
 
-// ───────────── 표 D ─────────────
+// ───────────── 표 D (제한시간 30초 — ADR-0061) ─────────────
 
 #[test]
 fn constants_are_fixed() {
-    assert_eq!(TURN_TIME_MS, 20_000);
+    assert_eq!(TURN_TIME_MS, 30_000);
     assert_eq!(TIMER_WARNING_MS, 5_000);
+}
+
+/// 새 턴의 타이머(P0 또는 P1, 30초 남음).
+fn fresh_timer(player: PlayerId) -> TurnTimer {
+    TurnTimer {
+        player,
+        remaining_ms: 30_000,
+        limit_ms: 30_000,
+    }
 }
 
 /// D1~D5를 진행한 상태를 돌려준다.
 fn after_d5() -> Game {
     let mut g = timer_game();
-    assert_eq!(
-        g.timer(),
-        TurnTimer {
-            player: P0,
-            remaining_ms: 20_000,
-            limit_ms: 20_000
-        }
-    );
-    // D1
+    assert_eq!(g.timer(), fresh_timer(P0));
+    // D1 — 8초 경과: 누적 8초 / 남은 22초
     assert_eq!(g.tick(8_000), vec![]);
-    assert_eq!(remaining(&g), 12_000);
+    assert_eq!(remaining(&g), 22_000);
     // D2 — 거절돼도 P0 턴 유지, 타이머 리셋 없음
     assert_eq!(
         g.submit(P0, "차꾸꾸"),
         rejected(P0, RejectReason::NotInDictionary, None)
     );
-    assert_eq!((g.current(), remaining(&g)), (P0, 12_000));
-    // D3
+    assert_eq!((g.current(), remaining(&g)), (P0, 22_000));
+    // D3 — 3초 경과: 11초 / 19초
     assert_eq!(g.tick(3_000), vec![]);
-    assert_eq!(remaining(&g), 9_000);
+    assert_eq!(remaining(&g), 19_000);
     // D4
     assert_eq!(
         g.submit(P0, "사과"),
         rejected(P0, RejectReason::WrongStartChar, Some("사과"))
     );
-    assert_eq!((g.current(), remaining(&g)), (P0, 9_000));
-    // D5
+    assert_eq!((g.current(), remaining(&g)), (P0, 19_000));
+    // D5 — 14초 경과: 25초 / 5초, 경고
     assert_eq!(
-        g.tick(4_000),
+        g.tick(14_000),
         vec![Event::TimerWarning {
             player: P0,
             remaining_ms: 5_000
@@ -68,18 +70,11 @@ fn after_d5() -> Game {
 fn d1_to_d5_then_d6a_accept_resets_timer_for_opponent() {
     let mut g = after_d5();
     assert_eq!(g.submit(P0, "차표"), accepted(P0, "차표", &['표']));
-    assert_eq!(
-        g.timer(),
-        TurnTimer {
-            player: P1,
-            remaining_ms: 20_000,
-            limit_ms: 20_000
-        }
-    );
+    assert_eq!(g.timer(), fresh_timer(P1));
 }
 
 #[test]
-fn d6b_timeout_at_exactly_twenty_seconds() {
+fn d6b_timeout_at_exactly_thirty_seconds() {
     let mut g = after_d5();
     assert_eq!(g.tick(4_999), vec![]);
     assert_eq!(remaining(&g), 1);
@@ -87,25 +82,18 @@ fn d6b_timeout_at_exactly_twenty_seconds() {
     let (first, word, round) =
         expect_hit_then_reset(&events, &attack(P1, P0, [0, 1], HitCause::Timeout));
     assert_eq!((first, word.as_str(), round), (P0, "녹차", 2));
-    assert_eq!(
-        g.timer(),
-        TurnTimer {
-            player: P0,
-            remaining_ms: 20_000,
-            limit_ms: 20_000
-        }
-    );
+    assert_eq!(g.timer(), fresh_timer(P0));
 }
 
 #[test]
 fn d6c_overflowing_tick_fails_once_and_discards_the_rest() {
     let mut g = after_d5();
-    let events = g.tick(30_000);
+    let events = g.tick(45_000);
     assert_eq!(events.len(), 2, "시간 초과는 한 번만");
     let (first, _, _) = expect_hit_then_reset(&events, &attack(P1, P0, [0, 1], HitCause::Timeout));
     assert_eq!(first, P0);
     // 넘친 시간은 다음 턴으로 넘어가지 않는다.
-    assert_eq!(remaining(&g), 20_000);
+    assert_eq!(remaining(&g), 30_000);
 }
 
 #[test]
@@ -113,7 +101,7 @@ fn d7_d8_d9_warning_once_and_rejections_do_not_buy_time() {
     let mut g = timer_game();
     // D7
     assert_eq!(
-        g.tick(19_000),
+        g.tick(29_000),
         vec![Event::TimerWarning {
             player: P0,
             remaining_ms: 1_000
@@ -128,10 +116,10 @@ fn d7_d8_d9_warning_once_and_rejections_do_not_buy_time() {
         assert_eq!(remaining(&g), 1_000);
     }
     assert_eq!(g.tick(500), vec![], "경고는 턴마다 한 번");
-    // D9
+    // D9 — 누적 정확히 30초
     let events = g.tick(500);
     expect_hit_then_reset(&events, &attack(P1, P0, [0, 1], HitCause::Timeout));
-    assert_eq!(remaining(&g), 20_000);
+    assert_eq!(remaining(&g), 30_000);
 }
 
 #[test]
@@ -160,8 +148,8 @@ fn time_limit_is_the_same_under_any_rule_options() {
         cfg.rules = rules;
         let mut g = Game::try_start(&timer_dict(), &cfg).unwrap();
         let p = g.current();
-        assert_eq!(g.timer().limit_ms, 20_000);
-        assert_eq!(g.tick(14_999), vec![]);
+        assert_eq!(g.timer().limit_ms, 30_000);
+        assert_eq!(g.tick(24_999), vec![]);
         assert_eq!(
             g.tick(1),
             vec![Event::TimerWarning {
@@ -179,7 +167,7 @@ fn warning_reports_actual_remaining_and_is_skipped_on_timeout() {
     // 한 번에 큰 Tick: 남은 시간이 5초보다 작게 보고된다.
     let mut g = timer_game();
     assert_eq!(
-        g.tick(17_000),
+        g.tick(27_000),
         vec![Event::TimerWarning {
             player: P0,
             remaining_ms: 3_000
@@ -187,7 +175,7 @@ fn warning_reports_actual_remaining_and_is_skipped_on_timeout() {
     );
     // 같은 Tick에서 시간 초과가 되면 경고는 없다.
     let mut g = timer_game();
-    let events = g.tick(20_000);
+    let events = g.tick(30_000);
     assert!(!events
         .iter()
         .any(|e| matches!(e, Event::TimerWarning { .. })));
@@ -200,9 +188,9 @@ fn warning_reports_actual_remaining_and_is_skipped_on_timeout() {
 #[test]
 fn warning_flag_resets_on_next_turn() {
     let mut g = timer_game();
-    assert_eq!(g.tick(16_000).len(), 1);
+    assert_eq!(g.tick(26_000).len(), 1);
     assert!(is_accepted(&g.submit(P0, "차표")));
-    assert_eq!(g.tick(14_000), vec![]);
+    assert_eq!(g.tick(24_000), vec![]);
     assert_eq!(
         g.tick(2_000),
         vec![Event::TimerWarning {
@@ -223,15 +211,23 @@ fn tick_zero_changes_nothing_and_huge_tick_does_not_overflow() {
     g.tick(10_000);
     let events = g.tick(u32::MAX);
     assert_eq!(events.len(), 2);
-    assert_eq!(remaining(&g), 20_000);
+    assert_eq!(remaining(&g), 30_000);
 }
 
 #[test]
 fn submit_processed_before_timeout_is_valid() {
     let mut g = timer_game();
-    g.tick(19_999);
+    g.tick(29_999);
     assert!(is_accepted(&g.submit(P0, "차표")));
     assert_eq!(g.tick(1), vec![]);
+}
+
+/// 20초가 지나도 아직 시간 초과가 아니다(예전 제한시간의 회귀 — ADR-0061).
+#[test]
+fn twenty_seconds_is_no_longer_a_timeout() {
+    let mut g = timer_game();
+    assert_eq!(g.tick(20_000), vec![]);
+    assert_eq!((g.current(), remaining(&g)), (P0, 10_000));
 }
 
 // ───────────── 표 E ─────────────
@@ -258,10 +254,10 @@ fn e1_e2_dead_end_word_allowed_by_default() {
     assert_eq!(g.submit(P1, "새알"), accepted(P1, "새알", &['알']));
     assert_eq!(
         g.submit(P0, "알루미늄"),
-        accepted(P0, "알루미늄", &['늄', '윰'])
+        accepted_dead_end(P0, "알루미늄", &['늄', '윰'])
     );
     assert_eq!(g.current(), P1);
-    let events = g.tick(20_000);
+    let events = g.tick(30_000);
     let (first, word, _) =
         expect_hit_then_reset(&events, &attack(P0, P1, [1, 0], HitCause::Timeout));
     assert_eq!((first, word.as_str()), (P1, "기차"));
@@ -289,8 +285,8 @@ fn e3_e4_dead_end_word_rejected_when_forbidden() {
         g.timer(),
         TurnTimer {
             player: P0,
-            remaining_ms: 17_000,
-            limit_ms: 20_000
+            remaining_ms: 27_000,
+            limit_ms: 30_000
         }
     );
     assert_eq!(g.submit(P0, "알밤"), accepted(P0, "알밤", &['밤']));
@@ -379,7 +375,10 @@ fn e8_banned_words_and_categories_do_not_count_as_continuations() {
     let dict = dict.with_noun("고차돌");
     let mut g = Game::start(&dict, &cfg, P0, "기차");
     assert!(is_accepted(&g.submit(P0, "차고")));
-    assert_eq!(g.submit(P1, "고차돌"), accepted(P1, "고차돌", &['돌']));
+    assert_eq!(
+        g.submit(P1, "고차돌"),
+        accepted_dead_end(P1, "고차돌", &['돌'])
+    );
 }
 
 #[test]

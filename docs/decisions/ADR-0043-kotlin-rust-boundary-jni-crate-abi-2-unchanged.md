@@ -1,6 +1,6 @@
 # ADR-0043: Kotlin ↔ Rust 경계 — 새 크레이트 `wordchain-jni`(`jni` 크레이트)가 기존 C 함수를 감싼다. JSON 계약과 ABI 2는 그대로, 사전은 앱 내부 저장소로 복사, `Tick`은 Kotlin 코루틴
 
-- 상태: 승인(Accepted) — 2026-12-07 사용자 결정(JNI 크레이트 `wordchain-jni`). **제목과 본문의 "ABI 2 그대로"는 이 ADR만의 범위다 — 같은 날 승인된 [ADR-0050](ADR-0050-ai-opponent-wordchain-ai-crate-and-contract.md)으로 ABI 상수는 `3`이 된다**(JNI 함수 4개와 C 함수 5개의 모양은 이 ADR 그대로). 파일 이름의 `abi-2-unchanged`는 제안 때의 것이다. JNI 시그니처의 확정은 ② 계약(`ffi-contract.md` §14 — 제안)
+- 상태: 승인(Accepted) — 보완 → [ADR-0064](ADR-0064-experience-points-and-levels.md)(JNI 함수 다섯, C 함수 여섯, ABI 4 — 2026-12-09). 2026-12-07 사용자 결정(JNI 크레이트 `wordchain-jni`). **제목과 본문의 "ABI 2 그대로"는 이 ADR만의 범위다 — 같은 날 승인된 [ADR-0050](ADR-0050-ai-opponent-wordchain-ai-crate-and-contract.md)으로 ABI 상수는 `3`이 된다**(JNI 함수 4개와 C 함수 5개의 모양은 이 ADR 그대로). 파일 이름의 `abi-2-unchanged`는 제안 때의 것이다. JNI 시그니처의 확정은 ② 계약(`ffi-contract.md` §14 — 제안)
 - 날짜: 2026-12-07
 - 결정자: 사용자 결정 (2026-12-07 승인, 오케스트레이터 전달 — 추천안 그대로. 시그니처는 ② 계약 단계에서 `ffi-bridge` 검토 뒤 확정)
 - 관련 요구사항: R6

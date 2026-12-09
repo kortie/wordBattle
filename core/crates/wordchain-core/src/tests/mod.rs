@@ -162,12 +162,25 @@ pub(crate) fn config() -> MatchConfig {
     MatchConfig::new(0)
 }
 
+/// 한방단어가 아닌 단어의 수락(`dead_end: false`).
 pub(crate) fn accepted(player: PlayerId, word: &str, next_chars: &[char]) -> Vec<Event> {
     vec![Event::WordAccepted {
         player,
         word: word.to_string(),
         next_chars: next_chars.to_vec(),
         next_player: player.opponent(),
+        dead_end: false,
+    }]
+}
+
+/// 한방단어의 수락(`dead_end: true` — ADR-0063). 라운드의 둘째 수부터만 나온다.
+pub(crate) fn accepted_dead_end(player: PlayerId, word: &str, next_chars: &[char]) -> Vec<Event> {
+    vec![Event::WordAccepted {
+        player,
+        word: word.to_string(),
+        next_chars: next_chars.to_vec(),
+        next_player: player.opponent(),
+        dead_end: true,
     }]
 }
 

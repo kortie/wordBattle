@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FakeWordChainEngineTest {
-    private val timer = TurnTimer(0, 20_000, 20_000)
+    private val timer = TurnTimer(0, 30_000, 30_000)
 
     @Test
     fun scriptedResponsesComeBackInOrderAndCommandsAreRecorded() {
@@ -14,7 +14,7 @@ class FakeWordChainEngineTest {
         val accepted = WordAccepted(0, "차표", listOf("표"), 1)
         val engine = FakeWordChainEngine()
             .enqueue(timer, started)
-            .enqueue(TurnTimer(1, 20_000, 20_000), accepted)
+            .enqueue(TurnTimer(1, 30_000, 30_000), accepted)
         val start = StartMatch(MatchConfig(seed = 42u))
 
         assertEquals(EngineResponse(listOf(started), timer), engine.apply(start))
@@ -33,7 +33,7 @@ class FakeWordChainEngineTest {
         // AI의 수는 tick의 응답으로 온다: 대본으로 넣는다.
         engine.autoAnswerTicks = false
         engine.enqueueJson(
-            """{"ok":true,"events":[{"type":"word_accepted","player":1,"word":"차표","next_chars":["표"],"next_player":0}],"timer":{"player":0,"remaining_ms":20000,"limit_ms":20000}}""",
+            """{"ok":true,"events":[{"type":"word_accepted","player":1,"word":"차표","next_chars":["표"],"next_player":0,"dead_end":false}],"timer":{"player":0,"remaining_ms":30000,"limit_ms":30000}}""",
         )
         assertEquals(listOf<WordChainEvent>(WordAccepted(1, "차표", listOf("표"), 0)), engine.apply(Tick(100)).events)
     }
@@ -50,6 +50,25 @@ class FakeWordChainEngineTest {
             WordChainErrorCodes.INVALID_CONFIG,
             assertThrows(WordChainEngineException::class.java) { engine.apply(GiveUpTurn(0)) }.code,
         )
+    }
+
+    @Test
+    fun progressRequestsAreAnsweredFromTheirOwnScriptAndRecorded() {
+        val engine = FakeWordChainEngine()
+        val response = ProgressResponse(47, false, 167, 3, 67, 80, false)
+        engine.progress.enqueue(response)
+            .enqueueError(WordChainErrorCodes.INVALID_COMMAND)
+        val request = ProgressRequest(120, ProgressMatchResult(ProgressOpponent.AI_HARD, ProgressEndKind.HITS_REACHED, true, 6))
+
+        assertEquals(response, engine.progressApply(request))
+        assertEquals(
+            WordChainErrorCodes.INVALID_COMMAND,
+            assertThrows(WordChainEngineException::class.java) { engine.progressApply(ProgressRequest(0, null)) }.code,
+        )
+        assertEquals(listOf(request, ProgressRequest(0, null)), engine.progress.received)
+        // 엔진 명령의 대본과는 따로다.
+        assertTrue(engine.received.isEmpty())
+        assertThrows(IllegalStateException::class.java) { engine.progressApply(request) }
     }
 
     @Test

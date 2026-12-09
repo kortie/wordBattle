@@ -45,6 +45,10 @@ pub fn reject_message(reason: RejectReason) -> &'static str {
     }
 }
 
+/// 수락된 단어가 한방단어일 때(`word_accepted.dead_end`) 다음 선수에게 보이는 안내 (ADR-0063 남은 결정 3).
+/// 앱 문구는 `docs/game-rules.md` §9와 `kid-safety-reviewer` 검토로 정한다 — 이 줄은 CLI용이다.
+pub const DEAD_END_HINT: &str = "이 글자로 시작하는 낱말이 없어요. '모르겠어요'(/모름)를 눌러요";
+
 fn score(hits: [u8; 2]) -> String {
     format!(
         "{} {} : {} {}",
@@ -73,12 +77,20 @@ pub fn describe(event: &Event) -> String {
             word,
             next_chars,
             next_player,
-        } => format!(
-            "좋아요! {}: {word}\n다음 차례: {}\n첫 글자: {}",
-            player_name(*player),
-            player_name(*next_player),
-            chars_text(next_chars)
-        ),
+            dead_end,
+        } => {
+            let mut text = format!(
+                "좋아요! {}: {word}\n다음 차례: {}\n첫 글자: {}",
+                player_name(*player),
+                player_name(*next_player),
+                chars_text(next_chars)
+            );
+            if *dead_end {
+                text.push('\n');
+                text.push_str(DEAD_END_HINT);
+            }
+            text
+        }
         Event::WordRejected { reason, word, .. } => match word {
             Some(word) => format!("{}\n낸 단어: {word}", reject_message(*reason)),
             None => reject_message(*reason).to_string(),
@@ -177,6 +189,20 @@ mod tests {
     }
 
     #[test]
+    fn dead_end_acceptance_adds_the_hint_line() {
+        let event = |dead_end| Event::WordAccepted {
+            player: PlayerId::P0,
+            word: "알루미늄".into(),
+            next_chars: vec!['늄', '윰'],
+            next_player: PlayerId::P1,
+            dead_end,
+        };
+        assert!(describe(&event(true)).ends_with(DEAD_END_HINT));
+        assert!(!describe(&event(false)).contains(DEAD_END_HINT));
+        assert!(describe(&event(false)).contains("늄 / 윰"));
+    }
+
+    #[test]
     fn messages_do_not_blame() {
         for reason in RejectReason::ALL {
             let message = reject_message(reason);
@@ -189,7 +215,7 @@ mod tests {
     #[test]
     fn seconds_and_chars_formatting() {
         assert_eq!(seconds_text(12_345), "12.3초");
-        assert_eq!(seconds_text(20_000), "20.0초");
+        assert_eq!(seconds_text(30_000), "30.0초");
         assert_eq!(chars_text(&['력', '역']), "력 / 역");
     }
 }

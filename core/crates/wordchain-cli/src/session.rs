@@ -212,8 +212,8 @@ mod tests {
 
     #[test]
     fn slow_input_times_out_and_the_late_word_is_discarded() {
-        // 25초 뒤에 온 입력은 시간 초과로 버려지고, 그 뒤 기권으로 끝난다.
-        let output = run("아무말\n/그만\n", &[25_000, 100], true, 3);
+        // 35초 뒤에 온 입력은 시간 초과(30초 — ADR-0061)로 버려지고, 그 뒤 기권으로 끝난다.
+        let output = run("아무말\n/그만\n", &[35_000, 100], true, 3);
         let events = json_events(&output);
         assert!(events.iter().any(|e| matches!(e, Event::AttackHit { .. })));
         assert!(!events
@@ -227,6 +227,17 @@ mod tests {
             })
         ));
         assert!(output.contains("시간이 다 됐어요."));
+    }
+
+    #[test]
+    fn input_after_25_seconds_is_still_in_time() {
+        // 25초는 예전 제한시간(20초)을 넘지만 30초 안이다: 입력이 판정된다(여기서는 영문이라 거절).
+        let output = run("abc\n/그만\n", &[25_000, 100], true, 3);
+        let events = json_events(&output);
+        assert!(!events.iter().any(|e| matches!(e, Event::AttackHit { .. })));
+        assert!(events
+            .iter()
+            .any(|e| matches!(e, Event::WordRejected { .. })));
     }
 
     #[test]

@@ -18,4 +18,7 @@ internal object NativeEngine {
 
     /** 핸들을 해제한다. 0은 아무 일도 하지 않는다. 한 핸들에 정확히 한 번만 부른다. */
     external fun nativeEngineFree(handle: Long)
+
+    /** 경험치 요청(JSON, UTF-8) → 응답 JSON(계약 §15.3, ABI 4). 엔진 핸들이 필요 없다. JNI 자체가 실패하면 `null`. */
+    external fun nativeProgressApply(requestJsonUtf8: ByteArray): ByteArray?
 }

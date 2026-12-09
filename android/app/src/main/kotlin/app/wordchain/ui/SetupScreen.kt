@@ -5,6 +5,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,6 +57,7 @@ fun SetupScreen(
     notice: String?,
     onLevel: (AiLevel) -> Unit,
     onRename: (String) -> Unit,
+    onNewName: () -> Unit = {},
     onStart: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -60,14 +65,10 @@ fun SetupScreen(
         BodyText(GameText.PLAY_AI_BUTTON, TextSize.SCREEN_TITLE, bold = true)
 
         SectionHeader(GameText.SETUP_LEVEL_HEADER)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dims.Gap)) {
-            for (level in AiLevel.entries) {
-                LevelCard(level, selected = settings.level == level, Modifier.weight(1f)) { onLevel(level) }
-            }
-        }
+        LevelCards(settings.level, onLevel)
 
         SectionHeader(GameText.SETUP_NAME_HEADER)
-        NameEditor(settings.name, onRename)
+        NameEditor(settings.name, onRename, onNewName)
 
         if (notice != null) {
             BodyText(
@@ -97,6 +98,33 @@ fun SectionHeader(text: String) {
     BodyText(text, TextSize.LABEL, bold = true, color = Palette.Slate, modifier = Modifier.fillMaxWidth())
 }
 
+/**
+ * 난이도 카드 넷(ADR-0063 §7): 좁은 화면(세로)에서는 2 × 2, 넓은 화면(가로)에서는 한 줄.
+ * 카드에 승리 점수를 적지 않는다(ADR-0064 §5). 잠금 없음.
+ */
+@Composable
+private fun LevelCards(selected: AiLevel, onLevel: (AiLevel) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val rows = levelCardRows(maxWidth.value)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dims.Gap)) {
+            for (row in rows) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Dims.Gap)) {
+                    for (level in row) {
+                        LevelCard(level, selected = selected == level, Modifier.weight(1f).fillMaxHeight()) { onLevel(level) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 카드 배치(순수 함수 — 시험 대상): 폭이 [LEVEL_ONE_ROW_MIN_DP] 이상이면 한 줄, 아니면 두 장씩. */
+fun levelCardRows(widthDp: Float): List<List<AiLevel>> =
+    if (widthDp >= LEVEL_ONE_ROW_MIN_DP) listOf(AiLevel.entries.toList()) else AiLevel.entries.chunked(2)
+
+/** 넷을 한 줄에 둘 때 카드 하나가 약 110dp 이상이 되는 폭(글자 하한 14dp·누르는 영역 48dp를 지키게). */
+const val LEVEL_ONE_ROW_MIN_DP = 480f
+
 /** 난이도 카드: AI 얼굴 + 이름. 고른 것은 굵은 민트 테두리와 "골랐어요" 글로(색만으로 알리지 않는다). */
 @Composable
 private fun LevelCard(level: AiLevel, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
@@ -106,6 +134,7 @@ private fun LevelCard(level: AiLevel, selected: Boolean, modifier: Modifier, onC
             .clip(shape)
             .background(if (selected) Palette.MintTint else Palette.White)
             .border(if (selected) 3.dp else Dims.Outline, if (selected) Palette.Mint else Palette.Line, shape)
+            .heightIn(min = Dims.Touch)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -113,6 +142,8 @@ private fun LevelCard(level: AiLevel, selected: Boolean, modifier: Modifier, onC
     ) {
         AiFace(level, Dims.LevelAiFace)
         BodyText(GameText.levelName(level), TextSize.BODY, bold = true)
+        val note = GameText.levelNote(level)
+        if (note != null) BodyText(note, TextSize.SMALL, color = Palette.Slate, textAlign = TextAlign.Center)
         BodyText(if (selected) GameText.SELECTED else " ", TextSize.SMALL, color = Palette.Mint, bold = true)
     }
 }
@@ -122,7 +153,7 @@ private fun LevelCard(level: AiLevel, selected: Boolean, modifier: Modifier, onC
  * 한글·영문·숫자 8자까지(입력 중에는 조합 중인 낱자도 받는다). 비우거나 규칙에 안 맞으면 이전 이름 그대로.
  */
 @Composable
-private fun NameEditor(name: PlayerName, onRename: (String) -> Unit) {
+private fun NameEditor(name: PlayerName, onRename: (String) -> Unit, onNewName: () -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
     // 커서는 글 끝에 둔다(지우고 다시 쓰기 쉽게).
     var draft by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
@@ -184,5 +215,13 @@ private fun NameEditor(name: PlayerName, onRename: (String) -> Unit) {
             StickerButton(GameText.NAME_EDIT_DONE, finish, Modifier.width(88.dp), kind = ButtonKind.Blue)
         }
         BodyText(GameText.NAME_EDIT_RULE, TextSize.SMALL, color = Palette.Slate)
+        BodyText(GameText.NAME_EDIT_PRIVACY, TextSize.SMALL, color = Palette.Slate)
+        StickerButton(
+            GameText.NAME_NEW_BUTTON,
+            { onNewName(); editing = false },
+            Modifier.fillMaxWidth(),
+            kind = ButtonKind.Ghost,
+            height = Dims.SecondaryButtonHeight,
+        )
     }
 }

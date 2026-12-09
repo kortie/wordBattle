@@ -22,7 +22,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 // AI 얼굴(연보라 로봇). 난이도가 오를수록 "똑똑해 보인다": 쉬움 = 작은 안테나 공, 보통 = 큰 공 + 눈썹,
-// 어려움 = 별 안테나 + 동그란 안경. 시안 SVG(viewBox 60×60)를 옮겼다. 화난 얼굴·무서운 표정 없음.
+// 어려움 = 별 안테나 + 동그란 안경, 전문가 = 어려움에 작은 모자 하나(ADR-0063 §7). 시안 SVG(viewBox 60×60)를 옮겼다.
+// 화난 얼굴·무서운 표정·무기·불 없음.
 
 @Composable
 fun AiFace(level: AiLevel, size: Dp, modifier: Modifier = Modifier) {
@@ -53,14 +54,23 @@ private fun DrawScope.drawAiFace(level: AiLevel, u: Float) {
             drawLine(ink, Offset(30f * u, 14f * u), Offset(30f * u, 8f * u), 2.5f * u, StrokeCap.Round)
             drawPath(starPath(Offset(30f * u, 5.5f * u), 5f * u, 2.2f * u), Palette.Yellow)
         }
+        AiLevel.Expert -> {
+            drawLine(ink, Offset(30f * u, 12f * u), Offset(30f * u, 7f * u), 2.5f * u, StrokeCap.Round)
+            drawPath(starPath(Offset(30f * u, 4.5f * u), 4.5f * u, 2f * u), Palette.Yellow)
+        }
     }
     // 귀와 머리
     drawCircle(Palette.AiEar, 4f * u, Offset(6f * u, 34f * u))
     drawCircle(Palette.AiEar, 4f * u, Offset(54f * u, 34f * u))
     drawRoundRect(Palette.AiFace, Offset(8f * u, 14f * u), Size(44f * u, 40f * u), CornerRadius(17f * u))
+    if (level == AiLevel.Expert) {
+        // 작은 모자(둥근 띠 + 챙) — 꾸밈 하나.
+        drawRoundRect(Palette.Blue, Offset(19f * u, 10f * u), Size(22f * u, 8f * u), CornerRadius(4f * u))
+        drawRoundRect(Palette.BlueShadow, Offset(15f * u, 16f * u), Size(30f * u, 3f * u), CornerRadius(1.5f * u))
+    }
     // 눈
     when (level) {
-        AiLevel.Hard -> {
+        AiLevel.Hard, AiLevel.Expert -> {
             drawCircle(Palette.White, 8f * u, Offset(22f * u, 33f * u))
             drawCircle(Palette.White, 8f * u, Offset(38f * u, 33f * u))
             drawCircle(ink, 8f * u, Offset(22f * u, 33f * u), style = stroke)

@@ -23,6 +23,11 @@ import app.wordchain.bridge.MatchConfig
 import app.wordchain.bridge.MatchEndReason
 import app.wordchain.bridge.MatchEnded
 import app.wordchain.bridge.MatchStarted
+import app.wordchain.bridge.ProgressCalculator
+import app.wordchain.bridge.ProgressEndKind
+import app.wordchain.bridge.ProgressMatchResult
+import app.wordchain.bridge.ProgressOpponent
+import app.wordchain.bridge.ProgressRequest
 import app.wordchain.bridge.RejectReason as BridgeRejectReason
 import app.wordchain.bridge.RoundReset
 import app.wordchain.bridge.RuleOptions
@@ -41,8 +46,8 @@ import app.wordchain.bridge.WordChainNative
 import app.wordchain.bridge.WordChainProtocolException
 import app.wordchain.bridge.WordRejected
 
-/** bridge의 [WordChainEngine]을 [GameEngine]으로. */
-class BridgeGameEngine(private val engine: WordChainEngine) : GameEngine {
+/** bridge의 [WordChainEngine]을 [GameEngine]으로. AI 대결의 경험치 계산도 같은 엔진으로 한다(ADR-0064 §4). */
+class BridgeGameEngine(private val engine: WordChainEngine) : GameEngine, ProgressPort by BridgeProgressPort(engine) {
     override fun startMatch(config: StartConfig): EngineReply = send(
         StartMatch(
             MatchConfig(
@@ -93,6 +98,7 @@ private fun AiLevel.toBridge(): BridgeAiLevel = when (this) {
     AiLevel.Easy -> BridgeAiLevel.EASY
     AiLevel.Normal -> BridgeAiLevel.NORMAL
     AiLevel.Hard -> BridgeAiLevel.HARD
+    AiLevel.Expert -> BridgeAiLevel.EXPERT
 }
 
 private fun EngineResponse.toReply(): EngineReply.Ok = EngineReply.Ok(
@@ -102,7 +108,7 @@ private fun EngineResponse.toReply(): EngineReply.Ok = EngineReply.Ok(
 
 private fun WordChainEvent.toGameEvent(): GameEvent = when (this) {
     is MatchStarted -> GameEvent.MatchStarted(firstPlayer, startWord, nextChars, hitsToWin)
-    is WordAccepted -> GameEvent.WordAccepted(player, word, nextChars, nextPlayer)
+    is WordAccepted -> GameEvent.WordAccepted(player, word, nextChars, nextPlayer, deadEnd)
     is WordRejected -> GameEvent.WordRejected(player, reason.toGame(), word)
     is TimerWarning -> GameEvent.TimerWarning(player, remainingMs)
     is AttackHit -> GameEvent.AttackHit(attacker, defender, hits, cause.toGame())
@@ -140,6 +146,67 @@ private fun IgnoreReason.toGame(): IgnoredReason = when (this) {
     IgnoreReason.NOT_YOUR_TURN -> IgnoredReason.NotYourTurn
     IgnoreReason.NO_MATCH_IN_PROGRESS -> IgnoredReason.NoMatchInProgress
     IgnoreReason.AI_CONTROLLED -> IgnoredReason.AiControlled
+}
+
+// ───────────────────────── 경험치 (ffi-contract §15.3) ─────────────────────────
+
+/**
+ * bridge의 [ProgressCalculator]를 [ProgressPort]로. 값을 옮기기만 한다 — 계산은 Rust.
+ * 오류(라이브러리 없음·오류 응답·계약과 다른 응답)는 null로 바꾼다: 레벨 표시만 숨기고 대결은 막지 않는다.
+ */
+class BridgeProgressPort(private val calculator: ProgressCalculator) : ProgressPort {
+    override fun apply(totalXp: Long, outcome: MatchOutcome?): LevelProgress? = try {
+        val request = ProgressRequest(
+            totalXp = totalXp.coerceAtLeast(0),
+            result = outcome?.let {
+                ProgressMatchResult(
+                    opponent = it.opponent.toBridge(),
+                    end = it.end.toProgressEnd(),
+                    won = it.won,
+                    acceptedWords = it.acceptedWords.coerceAtLeast(0),
+                )
+            },
+        )
+        val r = calculator.progressApply(request)
+        LevelProgress(r.gained, r.leveledUp, r.totalXp, r.level, r.levelXp, r.levelXpNeeded, r.maxLevel)
+    } catch (e: WordChainEngineException) {
+        null
+    } catch (e: WordChainProtocolException) {
+        null
+    } catch (e: WordChainLibraryException) {
+        null
+    } catch (e: IllegalStateException) {
+        null
+    } catch (e: IllegalArgumentException) {
+        null
+    } catch (e: LinkageError) {
+        null
+    }
+}
+
+/** 엔진 없이 쓰는 경험치 계산기(제목 화면·BLE 대결). 네이티브 라이브러리를 쓸 수 없으면 null. */
+fun nativeProgressPort(): ProgressPort? = try {
+    BridgeProgressPort(WordChainNative.progressCalculator())
+} catch (e: WordChainLibraryException) {
+    null
+} catch (e: LinkageError) {
+    null
+}
+
+private fun MatchOpponent.toBridge(): ProgressOpponent = when (this) {
+    MatchOpponent.AiEasy -> ProgressOpponent.of(BridgeAiLevel.EASY)
+    MatchOpponent.AiNormal -> ProgressOpponent.of(BridgeAiLevel.NORMAL)
+    MatchOpponent.AiHard -> ProgressOpponent.of(BridgeAiLevel.HARD)
+    MatchOpponent.AiExpert -> ProgressOpponent.of(BridgeAiLevel.EXPERT)
+    MatchOpponent.Nearby -> ProgressOpponent.NEARBY
+}
+
+private fun EndReason.toProgressEnd(): ProgressEndKind = when (this) {
+    EndReason.HitsReached -> ProgressEndKind.of(MatchEndReason.HITS_REACHED)
+    EndReason.Forfeit -> ProgressEndKind.of(MatchEndReason.FORFEIT)
+    EndReason.NoStartWord -> ProgressEndKind.of(MatchEndReason.NO_START_WORD)
+    // 엔진의 종료 사유에는 없다(BLE 화면 전용 — ADR-0052).
+    EndReason.Disconnected -> ProgressEndKind.DISCONNECTED
 }
 
 // ───────────────────────── 엔진 준비 ─────────────────────────

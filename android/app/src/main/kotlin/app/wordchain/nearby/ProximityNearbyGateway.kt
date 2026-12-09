@@ -73,6 +73,9 @@ internal class ProximityNearbyGateway(
     private val random = SecureRandom()
     private val monotonic = MonotonicClock { SystemClock.elapsedRealtimeNanos() }
 
+    /** 방 번호 합류의 판단(라이브러리 형 없음). 번호·확인 숫자는 여기 메모리에만 — 기록·저장하지 않는다. */
+    private val codes = CodeJoinCoordinator { SystemClock.elapsedRealtime() }
+
     private val config = ProximityConfig.fromYaml(appContext.assets.open(CONFIG_ASSET).bufferedReader().use { it.readText() })
     private val clock = AndroidClock()
     private val radio = AndroidRadio(appContext, clock, scope, config.matching.attemptTimeoutMs)
@@ -84,7 +87,8 @@ internal class ProximityNearbyGateway(
             rendezvous = radio.rendezvous,
             sessionHost = radio.sessionHost,
             newSessionClient = radio::newSessionClient,
-            bumpSensor = AndroidBumpSensor(appContext, config.bump.samplePeriodUs),
+            // 번호 화면에 있는 동안 부딪힘을 버린다(ADR-0065 §2).
+            bumpSensor = GatedBumpSensor(AndroidBumpSensor(appContext, config.bump.samplePeriodUs)) { codes.entryOpen },
         ),
         crypto = BouncyCastleCryptoBox(),
         clock = clock,
@@ -107,6 +111,15 @@ internal class ProximityNearbyGateway(
     private var isHost = false
     private var closed = false
 
+    /** 마지막으로 받은 라이브러리 화면(쉬는 시간·확인 숫자 안정·승인 시간을 주기적으로 다시 계산하려고). */
+    private var lastUi: UiState? = null
+
+    /** 방장 세션 안에 있었다(나오면 번호 상태를 지운다). */
+    private var hostedRoom = false
+
+    /** 친구 없이 5분이 지나 앱이 방을 닫았다 — 처음 화면 대신 "방을 닫았어요". */
+    private var closedIdle = false
+
     init {
         node.setDisplayName(name.toNearby().encode())
         scope.launch { node.ui.collect(::render) }
@@ -117,6 +130,8 @@ internal class ProximityNearbyGateway(
             while (isActive) {
                 delay(REFRESH_MS)
                 node.refresh()
+                // 같은 화면 값이면 흐름이 다시 알려 주지 않으므로, 시간에 매인 값(쉬기·확인 숫자·승인 시간·5분)을 여기서 다시 본다.
+                lastUi?.let(::render)
             }
         }
     }
@@ -132,7 +147,10 @@ internal class ProximityNearbyGateway(
     override fun enableBluetoothIntent(): Intent? = runCatching { RadioCheck.enableBluetoothIntent() }.getOrNull()
 
     override fun createRoom() {
-        if (!closed) node.createRoom()
+        if (closed) return
+        closedIdle = false
+        codes.closeEntry()
+        node.createRoom()
     }
 
     override fun accept() {
@@ -144,7 +162,9 @@ internal class ProximityNearbyGateway(
     }
 
     override fun cancel() {
-        if (!closed) node.cancel()
+        if (closed) return
+        codes.cancelAttempt()
+        node.cancel()
     }
 
     override fun retry() {
@@ -153,24 +173,74 @@ internal class ProximityNearbyGateway(
         node.retry()
     }
 
+    // ───────────────────────── 방 번호 (ADR-0065) ─────────────────────────
+
+    override fun openCodeEntry() {
+        if (closed) return
+        closedIdle = false
+        codes.openEntry()
+        lastUi?.let(::render)
+    }
+
+    override fun closeCodeEntry() {
+        if (closed) return
+        if (codes.attempting) {
+            codes.cancelAttempt()
+            node.cancel()
+            node.retry()
+        }
+        codes.closeEntry()
+        lastUi?.let(::render)
+    }
+
+    override fun joinWithCode(code: String) {
+        if (closed) return
+        val c = codes.submit(code) ?: return
+        node.joinWithCode(c)
+    }
+
+    override fun answerCodeJoin(accept: Boolean) {
+        if (closed) return
+        val id = codes.answer() ?: return
+        node.answerCodeJoin(id, accept)
+        lastUi?.let(::render)
+    }
+
     private fun render(ui: UiState) {
+        if (closed) return
+        lastUi = ui
         val screen = ui.screen
+        if (screen !is Screen.InSession && hostedRoom) {
+            hostedRoom = false
+            codes.onRoomGone()
+        }
+        // 라이브러리의 안내 글(ui.notice)은 그리지 않는다 — 종류 값만 보고 문구는 앱의 문구 표에서(ADR-0052 §5).
         val next: NearbyLobby = when (screen) {
             is Screen.NeedsName -> NearbyLobby.Preparing
             is Screen.RadioProblem -> NearbyLobby.RadioProblem(radioOf(screen.status))
-            is Screen.Home -> if (bumpAgain) NearbyLobby.TryBumpAgain else NearbyLobby.WaitingForBump
+            is Screen.Home -> codes.onIdle() ?: when {
+                closedIdle -> NearbyLobby.RoomClosedIdle
+                bumpAgain -> NearbyLobby.TryBumpAgain
+                else -> NearbyLobby.WaitingForBump
+            }
             Screen.Searching -> {
                 bumpAgain = false
+                closedIdle = false
                 NearbyLobby.Searching
             }
             is Screen.ManualPick -> {
                 // 후보 목록을 보이지 않는다(ADR-0052 §5): 이 시도를 그만두고 "다시 부딪혀 봐요".
                 bumpAgain = true
                 node.cancel()
+                // cancel은 상태를 Idle로 돌리고 무선을 끈다 — 다시 부딪힘을 받으려면 광고를 되살려야 한다.
+                node.retry()
                 NearbyLobby.TryBumpAgain
             }
             is Screen.Confirm -> {
                 bumpAgain = false
+                closedIdle = false
+                // 다른 확인 중에는 번호 합류 요청에 답하지 않는다 — 보이던 것이 있으면 거절(ADR-0065 §3).
+                codes.onHostBusy()?.let { node.answerCodeJoin(it, false) }
                 NearbyLobby.Confirm(
                     code = screen.sas,
                     peerName = NearbyName.displayForReceived(screen.peerName),
@@ -178,17 +248,48 @@ internal class ProximityNearbyGateway(
                     remainingMs = screen.remainingMs,
                 )
             }
-            is Screen.CodeWaiting, Screen.Joining -> NearbyLobby.Joining
+            is Screen.CodeWaiting -> if (codes.attempting) codes.onCodeWaiting(screen.sas) else NearbyLobby.Joining
+            Screen.Joining -> NearbyLobby.Joining
             is Screen.InSession -> {
                 isHost = screen.isHost
-                // 세션 코드로 들어오려는 요청은 받지 않는다(부딪히기만 — ADR-0052 §5).
-                screen.host?.pendingCodeJoins?.forEach { node.answerCodeJoin(it.id, false) }
-                NearbyLobby.InSession
+                if (screen.isHost) hostSession(screen) else guestSession()
             }
             is Screen.Failed ->
-                if (bumpAgain && screen.reason == FailureReason.Cancelled) NearbyLobby.TryBumpAgain else NearbyLobby.Failed(failureOf(screen.reason))
+                codes.onIdle() ?: if (bumpAgain && screen.reason == FailureReason.Cancelled) {
+                    NearbyLobby.TryBumpAgain
+                } else {
+                    NearbyLobby.Failed(failureOf(screen.reason))
+                }
         }
         _lobby.value = next
+    }
+
+    /**
+     * 방장 세션: 번호 합류 요청을 ADR-0065 §3대로 거른다(친구가 있으면 모두 거절, 아니면 먼저 온 하나만 보이고 나머지 거절,
+     * 20초 지나면 거절). 친구 없이 5분이면 방을 닫는다.
+     */
+    private fun hostSession(screen: Screen.InSession): NearbyLobby {
+        hostedRoom = true
+        val panel = screen.host
+        val friendPresent = screen.participants.count { it.role == Role.Player } >= 2
+        val pending = panel?.pendingCodeJoins.orEmpty().map { PendingCodeJoin(it.id, it.displayName, it.sas) }
+        val decision = codes.onHostSession(panel?.sessionCode, pending, friendPresent)
+        decision.reject.forEach { node.answerCodeJoin(it, false) }
+        if (decision.closeRoom && !closedIdle) {
+            closedIdle = true
+            node.leave()
+        }
+        return decision.lobby
+    }
+
+    /** 친구 쪽 세션. 이 화면에서 그만둔 번호 시도가 뒤늦게 승인돼 들어왔으면 곧바로 나간다(라이브러리는 그만둔 뒤에도 답을 기다린다). */
+    private fun guestSession(): NearbyLobby {
+        if (codes.entryOpen && !codes.attempting) {
+            node.leave()
+            return codes.onIdle() ?: NearbyLobby.Joining
+        }
+        codes.onJoined()
+        return NearbyLobby.InSession()
     }
 
     private fun statusOf(state: RadioState): RadioStatus = when (state) {

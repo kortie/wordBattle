@@ -51,7 +51,8 @@ impl MatchReport {
 
 /// 수용 시험의 대결 설정: 앱 기본값(3회, 정방향 ON·역방향 OFF, 종류 네 개 ON, 금지어 없음),
 /// **한방단어 허용**(ADR-0057 — 앱은 늘 `allow_dead_end_words: true`를 보낸다. 라운드의 첫 수만
-/// `DeadEndOnFirstMove`로 거절된다, ADR-0025). AI는 이 설정에서도 한방단어를 내지 않는다(ADR-0050 §5의 7).
+/// `DeadEndOnFirstMove`로 거절된다, ADR-0025). 어려움 이하의 AI는 이 설정에서도 한방단어를 내지 않고,
+/// 전문가는 둘째 수부터 낸다(ADR-0063 — 이제 이 설정이 결과에 영향을 준다).
 ///
 /// ```
 /// use wordchain_ai::simulate::app_config;

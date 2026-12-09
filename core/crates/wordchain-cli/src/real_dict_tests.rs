@@ -381,10 +381,15 @@ fn table_e_aluminium_is_a_dead_end_when_extra_kinds_are_off() {
     // E1·E2: 허용(기본)이면 둘째 수로는 수락되고, 상대가 잇지 못하면 공격 성공
     let (mut g, next_chars) = Game::after(&dict, strict, "새알");
     assert_eq!(next_chars, ['알']);
-    g.assert_accepted("알루미늄", &['늄', '윰']);
+    // 수락 이벤트가 한방단어임을 알린다(ADR-0063 — `dead_end: true`)
+    assert!(matches!(
+        g.submit("알루미늄").as_slice(),
+        [Event::WordAccepted { word, next_chars, dead_end: true, .. }]
+            if word == "알루미늄" && next_chars == &['늄', '윰']
+    ));
     let events = g
         .state
-        .apply(&g.dict, Command::Tick { elapsed_ms: 20_000 })
+        .apply(&g.dict, Command::Tick { elapsed_ms: 30_000 })
         .unwrap();
     assert!(matches!(
         events.first(),

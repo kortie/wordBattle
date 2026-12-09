@@ -38,6 +38,7 @@
 //!         word: "차표".into(),
 //!         next_chars: vec!['표'],
 //!         next_player: first_player.opponent(),
+//!         dead_end: false, // `표지`로 이을 수 있다
 //!     }]
 //! );
 //! assert_eq!(game.turn_timer().unwrap().player, first_player.opponent());

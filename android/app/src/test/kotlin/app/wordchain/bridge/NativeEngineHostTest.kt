@@ -12,7 +12,7 @@ import org.junit.BeforeClass
 import org.junit.Test
 
 /**
- * JNI 왕복(계약 §14.9): 개발 PC용 `libwordchain_jni.so`를 JVM에 불러 실제 JNI 함수 4개를 부른다.
+ * JNI 왕복(계약 §14.9·§15.4): 개발 PC용 `libwordchain_jni.so`를 JVM에 불러 실제 JNI 함수 5개를 부른다.
  *
  * 준비: `./scripts/build-native.sh host`. 라이브러리가 없으면 이 시험은 **건너뛴다**(실패가 아니다).
  * - 라이브러리: 시스템 속성 `wordchain.jni.hostLib` → 환경 변수 `WORDCHAIN_JNI_HOST_LIB` →
@@ -56,7 +56,39 @@ class NativeEngineHostTest {
     @Test
     fun abiVersionMatchesTheKotlinConstant() {
         assertEquals(WordChainNative.EXPECTED_ABI_VERSION, NativeEngine.nativeAbiVersion())
-        assertEquals(3, WordChainNative.EXPECTED_ABI_VERSION)
+        assertEquals(4, WordChainNative.EXPECTED_ABI_VERSION)
+    }
+
+    /** 계약 §15.3: 요청 예시 → 응답 예시(글자 그대로). 사전·엔진 없이 된다. */
+    @Test
+    fun progressApplyRoundTripsTheDocumentedExamplesWithoutAnEngine() {
+        val examples = ContractDoc.examples("\n### 15.3 `wc_progress_apply`", "\n### 15.4")
+        assertEquals(4, examples.size)
+        for (pair in examples.chunked(2)) {
+            val raw = NativeEngine.nativeProgressApply(pair[0].toString().toByteArray(Charsets.UTF_8))
+            assertEquals(pair[1], ContractDoc.parse(String(raw!!, Charsets.UTF_8)))
+        }
+        val calculator = WordChainNative.progressCalculator()
+        val win = ProgressRequest(120, ProgressMatchResult(ProgressOpponent.AI_HARD, ProgressEndKind.HITS_REACHED, true, 6))
+        assertEquals(ProgressResponse(47, false, 167, 3, 67, 80, false), calculator.progressApply(win))
+        assertEquals(ProgressResponse(0, false, 167, 3, 67, 80, false), calculator.progressApply(ProgressRequest(167, null)))
+        // 그만하기는 0(Rust가 정한다)
+        val quit = win.copy(result = win.result!!.copy(end = ProgressEndKind.FORFEIT))
+        assertEquals(0, calculator.progressApply(quit).gained)
+    }
+
+    @Test
+    fun progressApplyErrorsAreErrorResponses() {
+        fun code(bytes: ByteArray): String = assertThrows(WordChainEngineException::class.java) {
+            WordChainJson.parseProgressResponse(String(NativeEngine.nativeProgressApply(bytes)!!, Charsets.UTF_8))
+        }.code
+        assertEquals(WordChainErrorCodes.INVALID_COMMAND, code("{\"total_xp\":1,\u0000\"result\":null}".toByteArray()))
+        assertEquals(WordChainErrorCodes.INVALID_COMMAND, code("""{"total_xp":-1,"result":null}""".toByteArray()))
+        assertEquals(WordChainErrorCodes.INVALID_COMMAND, code("""{"total_xp":1,"result":null,"extra":1}""".toByteArray()))
+        val unknownOpponent = """{"total_xp":1,"result":{"opponent":"boss","end":"hits_reached","won":true,"accepted_words":1}}"""
+        assertEquals(WordChainErrorCodes.INVALID_COMMAND, code(unknownOpponent.toByteArray()))
+        assertEquals(WordChainErrorCodes.INVALID_UTF8, code(byteArrayOf(0x7b, -1, 0x7d)))
+        assertEquals(WordChainErrorCodes.INVALID_JSON, code("{".toByteArray()))
     }
 
     @Test

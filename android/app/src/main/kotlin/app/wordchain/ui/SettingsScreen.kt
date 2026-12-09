@@ -38,8 +38,9 @@ import app.wordchain.game.MatchRules
 import app.wordchain.game.OptionalCategory
 
 // 설정 화면(ADR-0056). 모든 대결의 start_match에 쓴다.
-// - 규칙: 두음법칙 역방향, 단어 종류 4개. 바꿀 수 없는 규칙(20초, 첫 단어 한방단어 금지 — ADR-0057)은 안내만.
+// - 규칙: 두음법칙 역방향, 단어 종류 4개. 바꿀 수 없는 규칙(30초, 첫 단어 한방단어 금지 — ADR-0057)은 안내만.
 //   두음법칙 정방향은 늘 켜져 있어 항목이 없다.
+// - 어른과 함께 정해요 끝의 "처음으로 되돌리기": 이름과 레벨 진행(xp_total)을 지운다 — 확인 창 뒤(ADR-0062·0064).
 // - 어른과 함께 정해요: 금지어(이 화면에서만 보인다 — 대결·결과 화면 비표시, ADR-0014), 더 막을 카테고리 4종
 //   (금속만 기본 켜짐 — ADR-0058),
 //   기본 안전 프리셋 5종(잠김, 늘 켜짐 — CLAUDE.md §6).
@@ -49,6 +50,7 @@ fun SettingsScreen(
     rules: MatchRules,
     onChange: ((MatchRules) -> MatchRules) -> Unit,
     onBack: () -> Unit,
+    onResetProfile: () -> Unit = {},
 ) {
     ScreenColumn(verticalArrangement = Arrangement.spacedBy(Dims.Gap)) {
         BodyText(GameText.SETTINGS_TITLE, TextSize.SCREEN_TITLE, bold = true)
@@ -82,6 +84,24 @@ fun SettingsScreen(
         }
 
         SafetyPresetCard()
+
+        // 처음으로 되돌리기(ADR-0062·0064): 이름을 새로, 누적 경험치 0(레벨 1). 확인 창 한 번 — 계속하는 쪽("그만두기")이 주 버튼.
+        var confirmReset by rememberSaveable { mutableStateOf(false) }
+        BodyText(GameText.SETTINGS_RESET_NOTE, TextSize.SMALL, color = Palette.Slate, modifier = Modifier.fillMaxWidth())
+        StickerButton(GameText.SETTINGS_RESET_BUTTON, { confirmReset = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Ghost, height = Dims.SecondaryButtonHeight)
+        if (confirmReset) {
+            ConfirmDialog(
+                GameText.RESET_CONFIRM_TITLE,
+                GameText.RESET_CONFIRM_NOTE,
+                GameText.RESET_CONFIRM_YES,
+                GameText.RESET_CONFIRM_NO,
+                onYes = {
+                    confirmReset = false
+                    onResetProfile()
+                },
+                onNo = { confirmReset = false },
+            )
+        }
 
         Box(Modifier.padding(top = Dims.Gap)) {
             StickerButton(GameText.BACK_BUTTON, onBack, Modifier.fillMaxWidth())

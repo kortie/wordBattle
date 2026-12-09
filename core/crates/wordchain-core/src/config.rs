@@ -3,8 +3,8 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-/// 턴 제한시간. 20초 고정이며 설정으로 바꿀 수 없다 (ADR-0013).
-pub const TURN_TIME_MS: u32 = 20_000;
+/// 턴 제한시간. 30초 고정이며 설정으로 바꿀 수 없다 (ADR-0061 — ADR-0013의 20초를 대체).
+pub const TURN_TIME_MS: u32 = 30_000;
 
 /// 남은 시간이 이 값 이하로 처음 내려갈 때 [`Event::TimerWarning`](crate::Event::TimerWarning)을 낸다.
 pub const TIMER_WARNING_MS: u32 = 5_000;
@@ -142,7 +142,7 @@ impl CategoryId {
 
 /// 대결 설정. 대결 전에 정하고 대결 중에는 바뀌지 않는다.
 ///
-/// 제한시간(20초 고정)과 플레이어 목록은 설정이 아니다.
+/// 제한시간(30초 고정, ADR-0061)과 플레이어 목록은 설정이 아니다.
 ///
 /// ```
 /// use wordchain_core::{MatchConfig, RuleOptions};

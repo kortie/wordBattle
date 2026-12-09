@@ -15,10 +15,11 @@ import kotlinx.serialization.Serializable
  * - 한 엔진에 대한 호출은 겹치지 않는다(계약 §8.1). 실제 구현은 안에서 잠금으로 줄 세우므로 어느 스레드에서
  *   불러도 되지만, 사전을 여는 것과 `start_match`는 수십 ms가 걸릴 수 있으니 화면 스레드 밖에서 부르는 것을 권한다.
  * - 다 쓰면 [close]. 닫은 뒤의 [apply]는 [IllegalStateException]이다. [close]는 여러 번 불러도 된다.
+ * - 경험치 계산([progressApply], 계약 §15.3)은 엔진 상태와 상관없다. 엔진 없이 부르려면 [WordChainNative.progressCalculator].
  *
  * 구현: 실제 엔진은 [WordChainNative.openEngine], 시험·미리보기용은 [FakeWordChainEngine].
  */
-interface WordChainEngine : AutoCloseable {
+interface WordChainEngine : AutoCloseable, ProgressCalculator {
     /**
      * 명령 하나를 적용하고 응답을 돌려준다.
      *
@@ -46,11 +47,11 @@ data class EngineResponse(
 )
 
 /**
- * 턴 타이머(계약 §3). 20초라는 숫자를 클라이언트가 따로 갖지 않게 [limitMs]를 함께 준다.
+ * 턴 타이머(계약 §3). 제한시간 숫자를 클라이언트가 따로 갖지 않게 [limitMs]를 함께 준다.
  *
  * @property player 지금 턴을 가진 자리(0 또는 1). AI 차례에도 실린다.
  * @property remainingMs 그 턴의 남은 시간(ms).
- * @property limitMs 턴 제한시간(ms). 시간 막대의 비율은 이 값으로 계산한다.
+ * @property limitMs 턴 제한시간(ms, 지금 30000 — ADR-0061). 시간 막대의 비율은 이 값으로 계산한다.
  */
 @Serializable
 data class TurnTimer(

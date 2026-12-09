@@ -63,8 +63,28 @@ sealed interface NearbyLobby {
     /** 수락 뒤 세션에 들어가는 중. */
     data object Joining : NearbyLobby
 
-    /** 세션 안 — [NearbyMatchGateway.battle]을 그린다. */
-    data object InSession : NearbyLobby
+    /**
+     * 세션 안 — [NearbyMatchGateway.battle]을 그린다.
+     * 방장이면 [roomCode](숫자 6자리 — 친구를 기다리는 화면에만 보인다), 번호가 바뀌었는지([codeChanged]),
+     * 지금 답할 번호 합류 요청([codeJoin], 한 번에 하나)을 싣는다(ADR-0065 §1·§3). 친구 쪽은 모두 비어 있다.
+     */
+    data class InSession(
+        val roomCode: String? = null,
+        val codeChanged: Boolean = false,
+        val codeJoin: CodeJoinAsk? = null,
+    ) : NearbyLobby
+
+    /** 친구 쪽: 방 번호를 넣는 중. [restMs]가 있으면 쉬는 중(키패드 잠김 — 연속 3번 못 들어감, ADR-0065 §2). */
+    data class EnteringCode(val restMs: Long? = null) : NearbyLobby
+
+    /** 친구 쪽: 번호를 보내고 방장의 답을 기다린다. [confirmCode]는 0.5초 이상 같을 때만 있다(없으면 찾는 중). */
+    data class CodeWaiting(val confirmCode: String?) : NearbyLobby
+
+    /** 친구 쪽: 번호로 들어가지 못했다. */
+    data class CodeJoinFailed(val reason: CodeFailure) : NearbyLobby
+
+    /** 방장 쪽: 친구 없이 5분이 지나 앱이 방을 닫았다(ADR-0065 §1). */
+    data object RoomClosedIdle : NearbyLobby
 
     data class Failed(val reason: NearbyFailure) : NearbyLobby
 }
@@ -115,6 +135,20 @@ interface NearbyMatchGateway : AutoCloseable {
     fun cancel()
 
     fun retry()
+
+    // ───────── 방 번호로 들어가기 (ADR-0065) ─────────
+
+    /** 번호 화면에 들어간다 — 그동안 부딪힘을 무시한다. */
+    fun openCodeEntry()
+
+    /** 번호 화면에서 나간다(부딪히기로) — 부딪힘을 다시 받는다. */
+    fun closeCodeEntry()
+
+    /** 친구 쪽: 숫자 6자리로 들어가기. 형식이 틀리거나 쉬는 중이면 아무것도 하지 않는다. */
+    fun joinWithCode(code: String)
+
+    /** 방장 쪽: 지금 보이는 번호 합류 요청 하나에 답한다("들어와요" / "아니에요"). */
+    fun answerCodeJoin(accept: Boolean)
 
     // ───────── 대결 (BattleSession과 같은 이름) ─────────
 

@@ -1,0 +1,5 @@
+# 테스트 코드(#[cfg(test)], #[test])에서는 unwrap/expect/panic을 허용한다.
+# 금지 자체는 core/Cargo.toml의 [workspace.lints.clippy]에 있다.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

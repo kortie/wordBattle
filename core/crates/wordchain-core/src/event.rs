@@ -17,10 +17,11 @@ use crate::config::PlayerId;
 ///     word: "능력".into(),
 ///     next_chars: vec!['력', '역'],
 ///     next_player: PlayerId::P1,
+///     dead_end: false,
 /// };
 /// assert_eq!(
 ///     serde_json::to_string(&event).unwrap(),
-///     r#"{"type":"word_accepted","player":0,"word":"능력","next_chars":["력","역"],"next_player":1}"#
+///     r#"{"type":"word_accepted","player":0,"word":"능력","next_chars":["력","역"],"next_player":1,"dead_end":false}"#
 /// );
 ///
 /// let rejected = Event::WordRejected { player: PlayerId::P0, reason: RejectReason::BannedWord, word: None };
@@ -53,6 +54,9 @@ pub enum Event {
         next_chars: Vec<char>,
         /// 다음 턴을 가진 플레이어
         next_player: PlayerId,
+        /// 이 단어가 한방단어인가(이을 단어 수 0 — `MatchView::is_dead_end`와 같은 값, ADR-0063).
+        /// 판정이 아니라 표시용이다: 참이면 다음 플레이어가 낼 수 있는 단어가 없다(예: `알루미늄` → `늄`·`윰`)
+        dead_end: bool,
     },
     /// 단어가 거절됐다. 턴·타이머·점수·사용 단어 목록은 그대로다.
     WordRejected {

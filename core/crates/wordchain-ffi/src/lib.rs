@@ -1,17 +1,18 @@
 //! 끝말잇기 배틀 규칙 엔진의 C ABI (`docs/ffi-contract.md`).
 //!
-//! 이 크레이트는 **얇은 어댑터**다. 하는 일은 넷뿐이다.
+//! 이 크레이트는 **얇은 어댑터**다. 하는 일은 다섯뿐이다.
 //!
 //! 1. 핸들([`WcEngine`]) 만들기·해제
 //! 2. 명령 JSON → `wordchain_ai::DriverCommand`, 이벤트 → 응답 JSON
-//! 3. 에러 → 오류 응답(`code`·`message`)
-//! 4. 패닉이 C 쪽으로 넘어가지 않게 막기
+//! 3. 경험치 요청 JSON ↔ `wordchain_progress`의 형(§15.3 — 상태 없음)
+//! 4. 에러 → 오류 응답(`code`·`message`)
+//! 5. 패닉이 C 쪽으로 넘어가지 않게 막기
 //!
-//! 규칙·판정·상수는 여기에 없다(전부 `wordchain-core`). AI의 수와 AI 자리의 명령 무시도 여기에 없다
+//! 규칙·판정·상수는 여기에 없다(전부 `wordchain-core`, 경험치 수치는 `wordchain-progress`). AI의 수와 AI 자리의 명령 무시도 여기에 없다
 //! (전부 `wordchain-ai`의 `MatchDriver` — §14.3, §14.4). 한글 연산도 하지 않는다.
 //!
-//! 내보내는 C 함수는 다섯 개다: [`wc_abi_version`], [`wc_engine_new`], [`wc_engine_apply`],
-//! [`wc_string_free`], [`wc_engine_free`].
+//! 내보내는 C 함수는 여섯 개다: [`wc_abi_version`], [`wc_engine_new`], [`wc_engine_apply`],
+//! [`wc_string_free`], [`wc_engine_free`], [`wc_progress_apply`].
 //!
 //! `unsafe`는 작업 공간에서 이 크레이트에만 있다. 모든 `unsafe` 블록에 `// SAFETY:` 주석을 단다.
 
@@ -25,6 +26,7 @@ compile_error!(
 
 mod boundary;
 mod dict_open;
+mod progress;
 mod response;
 
 use std::ffi::{c_char, CStr, CString};
@@ -39,8 +41,11 @@ use crate::response::ErrorCode;
 /// 이 라이브러리가 구현한 계약 버전(§7).
 ///
 /// `3`: `start_match.config.ai_players`, `command_ignored.reason`의 `ai_controlled`, `tick` 응답의 AI의 수,
-/// JNI 함수 4개(§14, ADR-0043·0050). Kotlin 브리지의 `WordChainNative.EXPECTED_ABI_VERSION`과 함께 고친다.
-pub const WC_ABI_VERSION: u32 = 3;
+/// JNI 함수 4개(§14, ADR-0043·0050).
+/// `4`: `ai_players[].level`의 `"expert"`, `word_accepted.dead_end`, C 함수 [`wc_progress_apply`]와
+/// JNI 함수 `nativeProgressApply`(§15, ADR-0063·0064).
+/// Kotlin 브리지의 `WordChainNative.EXPECTED_ABI_VERSION`과 함께 고친다.
+pub const WC_ABI_VERSION: u32 = 4;
 
 /// 명령 JSON의 최대 길이(바이트, NUL 제외). 넘으면 JSON으로 읽지 않고 `invalid_command`다(§1.5).
 pub const MAX_COMMAND_BYTES: usize = 1024 * 1024;
@@ -264,7 +269,7 @@ fn run_command(engine: &mut WcEngine, command: Option<&CStr>) -> (Option<String>
 ///
 /// # Safety
 ///
-/// `s`는 NULL이거나, [`wc_engine_new`]의 `*out_error` 또는 [`wc_engine_apply`]의 반환값이어야 하고
+/// `s`는 NULL이거나, [`wc_engine_new`]의 `*out_error`, [`wc_engine_apply`]·[`wc_progress_apply`]의 반환값이어야 하고
 /// 아직 해제하지 않은 것이어야 한다. 받은 뒤 내용을 고쳤으면 안 된다(§1.3).
 #[no_mangle]
 pub unsafe extern "C" fn wc_string_free(s: *mut c_char) {
@@ -296,6 +301,61 @@ pub unsafe extern "C" fn wc_engine_free(engine: *mut WcEngine) {
     });
 }
 
+/// 경험치 요청 하나(JSON)를 처리하고 응답 JSON(§15.3)을 돌려준다. **상태가 없다**(엔진 핸들이 필요 없다).
+///
+/// 요청 예: `{"total_xp":120,"result":{"opponent":"ai_hard","end":"hits_reached","won":true,"accepted_words":6}}`
+/// → `{"ok":true,"gained":47,"leveled_up":false,"total_xp":167,"level":3,"level_xp":67,"level_xp_needed":80,"max_level":false}`.
+///
+/// **항상 NULL이 아닌 문자열**을 돌려준다. 호출자가 [`wc_string_free`]로 해제한다.
+/// NULL → `null_pointer`, UTF-8 아님 → `invalid_utf8`, JSON 문법 오류 → `invalid_json`,
+/// 모르는 필드·이름, 음수, 빠진 필드, 1 MiB 초과 → `invalid_command`, 패닉 → `internal_error`.
+///
+/// # Safety
+///
+/// `request_json_utf8`는 NULL이거나, NUL로 끝나는 문자열을 가리켜야 하고 호출 동안 유효해야 한다.
+#[no_mangle]
+pub unsafe extern "C" fn wc_progress_apply(request_json_utf8: *const c_char) -> *mut c_char {
+    // SAFETY: 이 함수의 안전 조건을 그대로 넘긴다.
+    unsafe { progress_apply_with(request_json_utf8, wordchain_progress::apply_request) }
+}
+
+/// [`wc_progress_apply`]의 본문. 계산 함수만 인자로 받는다(테스트가 패닉하는 계산을 넣는다).
+///
+/// # Safety
+///
+/// [`wc_progress_apply`]와 같다.
+unsafe fn progress_apply_with(
+    request_json_utf8: *const c_char,
+    compute: impl FnOnce(&wordchain_progress::ProgressRequest) -> wordchain_progress::ProgressResponse,
+) -> *mut c_char {
+    let outcome = boundary::guard(|| {
+        if request_json_utf8.is_null() {
+            return response::failure_raw(ErrorCode::NullPointer, "request_json_utf8 is null");
+        }
+        // SAFETY: NULL이 아니고, 호출자가 NUL로 끝나며 호출 동안 유효한 문자열이라고 보장했다.
+        let request = unsafe { CStr::from_ptr(request_json_utf8) };
+        if request.to_bytes().len() > MAX_COMMAND_BYTES {
+            return response::failure_raw(
+                ErrorCode::InvalidCommand,
+                "request is larger than 1 MiB",
+            );
+        }
+        let Ok(text) = request.to_str() else {
+            return response::failure_raw(
+                ErrorCode::InvalidUtf8,
+                "request_json_utf8 is not valid UTF-8",
+            );
+        };
+        response::into_raw(progress::handle(text, compute))
+            .unwrap_or_else(response::static_internal_error)
+    });
+    match outcome {
+        Ok(response) => response,
+        // 상태가 없으므로 poison할 것도 없다.
+        Err(location) => internal_error_after_panic(&location),
+    }
+}
+
 /// 패닉을 잡은 뒤의 `internal_error` 응답. 만들다 실패해도 NULL이 아닌 정적 응답을 돌려준다.
 fn internal_error_after_panic(location: &str) -> *mut c_char {
     boundary::guard(|| response::failure_raw(ErrorCode::InternalError, location))
@@ -308,7 +368,7 @@ fn free_string(s: *mut c_char) {
     unsafe { wc_string_free(s) };
 }
 
-/// 테스트 전용 경로. **C로 내보내지 않는다**(C 함수는 다섯 개 그대로 — §11).
+/// 테스트 전용 경로. **C로 내보내지 않는다**(C 함수는 여섯 개 그대로 — §11, §15.4).
 ///
 /// `tests/`의 통합 테스트가 가짜 사전(패닉하는 것 포함)을 넣는 데 쓴다. 앱 코드는 쓰지 않는다.
 #[doc(hidden)]
@@ -336,6 +396,22 @@ pub mod testing {
     ) -> *mut WcEngine {
         // SAFETY: 이 함수의 안전 조건을 그대로 넘긴다.
         unsafe { crate::engine_new_with(dict_db_path_utf8, out_error, open) }
+    }
+
+    /// [`wc_progress_apply`](crate::wc_progress_apply)와 같은 본문을, 계산 함수만 바꿔서 돈다
+    /// (패닉 경로 시험용).
+    ///
+    /// # Safety
+    ///
+    /// [`wc_progress_apply`](crate::wc_progress_apply)와 같다.
+    pub unsafe fn progress_apply_with(
+        request_json_utf8: *const c_char,
+        compute: impl FnOnce(
+            &wordchain_progress::ProgressRequest,
+        ) -> wordchain_progress::ProgressResponse,
+    ) -> *mut c_char {
+        // SAFETY: 이 함수의 안전 조건을 그대로 넘긴다.
+        unsafe { crate::progress_apply_with(request_json_utf8, compute) }
     }
 
     /// 정적 오류 응답(§6.3)의 주소.

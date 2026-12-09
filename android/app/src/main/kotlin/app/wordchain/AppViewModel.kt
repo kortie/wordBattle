@@ -17,6 +17,13 @@ import app.wordchain.game.EngineStartup
 import app.wordchain.game.GameEngine
 import app.wordchain.game.GameText
 import app.wordchain.game.KeyValueStore
+import app.wordchain.game.MatchOpponent
+import app.wordchain.game.ProgressKeeper
+import app.wordchain.game.ProgressPort
+import app.wordchain.game.ProgressState
+import app.wordchain.game.nativeProgressPort
+import app.wordchain.game.ProfileBackend
+import app.wordchain.game.ProfileStore
 import app.wordchain.game.MatchRules
 import app.wordchain.game.MonotonicClock
 import app.wordchain.game.NearbyAvailability
@@ -31,6 +38,7 @@ import java.lang.ref.WeakReference
 import java.security.SecureRandom
 import kotlin.random.asKotlinRandom
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,10 +73,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val random = SecureRandom()
 
-    // 이름은 앱이 켜질 때마다 새로 만든다(저장하지 않는다 — ADR-0056). 스위치 값은 저장한 것을 읽고, 금지어는 빈 목록에서 시작한다.
+    // 이름 저장소 `profile`(ADR-0062) — 규칙 저장소와 다른 파일.
+    private val profileStore = ProfileStore(ProfilePrefs(app.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE)), random.asKotlinRandom())
+
+    // 누적 경험치(ADR-0064) — 같은 `profile` 파일의 xp_total 하나. 계산은 Rust, 여기서는 저장·전달만.
+    private val progressKeeper = ProgressKeeper(profileStore)
+
+    /** 제목 화면의 레벨 칩·결과 화면의 경험치 구역. */
+    val progress: StateFlow<ProgressState> = progressKeeper.state
+
+    /** AI 대결의 경험치 계산기(열린 엔진). 엔진이 없으면 엔진 없이 쓰는 계산기, 그것도 없으면 null. */
+    private var progressPort: ProgressPort? = null
+
+    /** BLE 대결의 끝을 지켜보는 일(대결마다 한 번 경험치를 기록한다). */
+    private var nearbyProgressJob: Job? = null
+
+    // 이름은 저장된 것을 쓰고 없을 때만 만들어 저장한다(ADR-0062). 스위치 값은 저장한 것을 읽고, 금지어는 빈 목록에서 시작한다.
     private val _state = MutableStateFlow(
         AppState(
-            settings = AiMatchSettings(name = PlayerName.random(random.asKotlinRandom()), rules = rulesStore.load()),
+            settings = AiMatchSettings(name = profileStore.loadOrCreate(), rules = rulesStore.load()),
         ),
     )
     val state: StateFlow<AppState> = _state.asStateFlow()
@@ -124,6 +147,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (_state.value.screen != Screen.Battle) continue
                 s.onFrame()
                 if (s.state.value.snapshot.phase == Phase.Ended) {
+                    // 결과 화면을 보이기 전에 경험치를 한 번 기록·저장한다(ADR-0064 §4). 오류여도 결과 화면은 간다.
+                    val level = s.lastSettings?.level ?: _state.value.settings.level
+                    progressKeeper.record(s, s.state.value.snapshot, MatchOpponent.of(level), progressPort)
                     _state.update { it.copy(screen = Screen.Result) }
                 }
             }
@@ -140,9 +166,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun prepareEngine() {
         _state.update { it.copy(engineStatus = EngineStatus.Preparing) }
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                openGameEngine(getApplication()) { closeEngine() }
+            val (result, port) = withContext(Dispatchers.IO) {
+                val r = openGameEngine(getApplication()) { closeEngine() }
+                val p = ((r as? EngineStartup.Ready)?.engine as? ProgressPort) ?: nativeProgressPort()
+                // 제목 화면의 레벨 칩(지금 레벨만 묻는다). 계산기가 없으면 칩을 숨긴다.
+                progressKeeper.refresh(p)
+                r to p
             }
+            progressPort = port
             val status = when (result) {
                 is EngineStartup.Ready -> {
                     engine = result.engine
@@ -204,12 +235,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         closeNearby()
         // 규칙은 대결을 시작할 때마다 읽는다(호스트일 때만 쓰인다). 보내는 이름은 동물 번호뿐(게이트웨이가 정한다).
         val gateway = openNearbyGateway(app, current, { _state.value.settings.rules }, _state.value.settings.name)
-        _nearby.value = NearbyFlow(gateway)
+        val flow = NearbyFlow(gateway)
+        _nearby.value = flow
+        // BLE 대결의 경험치: 두 기기가 저마다 자기 것을 엔진 없이 계산한다(ADR-0064 §1). BLE로는 아무것도 보내지 않는다.
+        val blePort = nativeProgressPort()
+        nearbyProgressJob = viewModelScope.launch {
+            gateway.battle.collect { st ->
+                val snap = st?.battle?.snapshot ?: return@collect
+                if (snap.end != null) progressKeeper.record(nearbyMatchKey(flow, snap.turn), snap, MatchOpponent.Nearby, blePort)
+            }
+        }
         _state.update { it.copy(screen = Screen.Nearby) }
     }
 
+    /** BLE 대결 하나를 가리키는 값(차례 번호는 세션 동안 단조 증가 — 판마다 다르다, ffi-contract §14.7 (2)). */
+    fun nearbyMatchKey(flow: NearbyFlow, turn: Int): Any = flow to turn
+
+    /** 결과 화면에서 레벨업 색종이를 한 번 보였다. */
+    fun celebrationShown(key: Any) = progressKeeper.celebrationShown(key)
+
     /** 친구 폰과 대결을 닫는다(세션에서 나가고 광고·검색을 멈춘다). 남기는 것이 없다. */
     fun closeNearby() {
+        nearbyProgressJob?.cancel()
+        nearbyProgressJob = null
         val flow = _nearby.value ?: return
         _nearby.value = null
         flow.close()
@@ -227,9 +275,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(settings = it.settings.copy(level = level), setupNotice = null) }
     }
 
-    /** 이름 고치기(PlayerName.rename — 비우면 만든 이름, 규칙에 안 맞으면 그대로). 저장하지 않는다. */
+    /** 이름 고치기(PlayerName.rename — 비우면 만든 이름, 규칙에 안 맞으면 그대로). 이 기기에만 저장한다(ADR-0062). */
     fun rename(input: String) {
         _state.update { it.copy(settings = it.settings.copy(name = it.settings.name.rename(input))) }
+        profileStore.save(_state.value.settings.name)
+    }
+
+    /** "새 이름 받기"·"처음으로 되돌리기": 저장된 이름을 지우고 새 무작위 이름을 저장한다. */
+    fun newName() {
+        val n = profileStore.createNew()
+        _state.update { it.copy(settings = it.settings.copy(name = n)) }
+    }
+
+    /** 설정 화면의 "처음으로 되돌리기"(확인 창 뒤): 새 이름 + 누적 경험치 0(ADR-0062·0064). */
+    fun resetProfile() {
+        newName()
+        progressKeeper.reset(progressPort)
     }
 
     /** 설정 화면의 규칙·금지 설정. 스위치 값은 바로 저장하고, 금지어는 메모리에만 둔다. */
@@ -285,7 +346,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         /** 스플래시 시간(ADR-0059). */
         const val SPLASH_MS = 2_000L
 
-        // 저장하는 키는 RulesStore가 정한다(스위치 값뿐 — 금지어·이름은 저장하지 않는다, ADR-0056).
+        // 규칙 키는 RulesStore(스위치 값뿐, 금지어는 저장하지 않는다), 이름 키는 ProfileStore가 정한다(별도 파일, ADR-0062).
+        private const val PROFILE_PREFS = "profile"
     }
 }
 
@@ -306,6 +368,40 @@ private class PrefsStore(private val prefs: SharedPreferences) : KeyValueStore {
 
             override fun putStringSet(key: String, value: Set<String>) {
                 editor.putStringSet(key, value)
+            }
+
+            override fun remove(key: String) {
+                editor.remove(key)
+            }
+        }.block()
+        editor.apply()
+    }
+}
+
+/** 별도 SharedPreferences 파일 `profile`을 [ProfileBackend]로. */
+private class ProfilePrefs(private val prefs: SharedPreferences) : ProfileBackend {
+    override fun getInt(key: String): Int? = if (prefs.contains(key)) prefs.getInt(key, 0) else null
+
+    override fun getString(key: String): String? = if (prefs.contains(key)) prefs.getString(key, null) else null
+
+    /** 형이 다르면 SharedPreferences가 ClassCastException을 던진다 — ProfileStore가 0으로 읽는다. */
+    override fun getLong(key: String): Long? = if (prefs.contains(key)) prefs.getLong(key, 0L) else null
+
+    override fun keys(): Set<String> = prefs.all.keys.toSet()
+
+    override fun edit(block: ProfileBackend.Editor.() -> Unit) {
+        val editor = prefs.edit()
+        object : ProfileBackend.Editor {
+            override fun putInt(key: String, value: Int) {
+                editor.putInt(key, value)
+            }
+
+            override fun putString(key: String, value: String) {
+                editor.putString(key, value)
+            }
+
+            override fun putLong(key: String, value: Long) {
+                editor.putLong(key, value)
             }
 
             override fun remove(key: String) {

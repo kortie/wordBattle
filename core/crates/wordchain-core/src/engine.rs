@@ -37,7 +37,7 @@ const MIN_SYLLABLES: usize = 2;
 /// game.apply(&dict, Command::StartMatch { config: MatchConfig::new(1) }).unwrap();
 /// game.apply(&dict, Command::Tick { elapsed_ms: 8_000 }).unwrap();
 /// let timer = game.turn_timer().unwrap();
-/// assert_eq!((timer.remaining_ms, timer.limit_ms), (12_000, TURN_TIME_MS));
+/// assert_eq!((timer.remaining_ms, timer.limit_ms), (22_000, TURN_TIME_MS));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TurnTimer {
@@ -65,8 +65,8 @@ pub struct TurnTimer {
 /// let events = game.apply(&dict, Command::StartMatch { config: MatchConfig::new(42) }).unwrap();
 /// let Event::MatchStarted { first_player, .. } = events[0] else { unreachable!() };
 ///
-/// // 선공이 20초 동안 잇지 못하면 상대의 공격 성공 → 새 라운드, 선공은 방금 타격을 입은 쪽
-/// let events = game.apply(&dict, Command::Tick { elapsed_ms: 20_000 }).unwrap();
+/// // 선공이 30초 동안 잇지 못하면 상대의 공격 성공 → 새 라운드, 선공은 방금 타격을 입은 쪽
+/// let events = game.apply(&dict, Command::Tick { elapsed_ms: 30_000 }).unwrap();
 /// assert!(matches!(
 ///     events[0],
 ///     Event::AttackHit { defender, cause: HitCause::Timeout, .. } if defender == first_player
@@ -412,6 +412,28 @@ impl<'a> MatchView<'a> {
 
     /// 이번 라운드에서 수락된 단어가 아직 없는가(첫 수 — ADR-0025).
     pub fn is_first_move(&self) -> bool {
+        self.state.first_move
+    }
+
+    /// 지금 차례의 제출이 이 라운드의 첫 수인가: 그 라운드에서 아직 수락된 단어가 없다
+    /// (ADR-0025의 정의 그대로, `docs/ffi-contract.md` §14.5의 이름 — ADR-0063).
+    /// 엔진이 `DeadEndOnFirstMove`를 판정할 때 보는 값과 같다. 거절·시간 흐름으로는 바뀌지 않는다.
+    ///
+    /// ```
+    /// use wordchain_core::test_support::FakeDictionary;
+    /// use wordchain_core::{Command, GameState, MatchConfig};
+    ///
+    /// let dict = FakeDictionary::new().with_start_word("기차").with_nouns(["차표", "표지"]);
+    /// let mut game = GameState::new();
+    /// game.apply(&dict, Command::StartMatch { config: MatchConfig::new(1) }).unwrap();
+    /// assert!(game.match_view().unwrap().is_first_move_of_round());
+    ///
+    /// let player = game.turn_timer().unwrap().player;
+    /// game.apply(&dict, Command::SubmitWord { player, word: "차표".into() }).unwrap();
+    /// // `차표`가 수락됐으므로 다음 차례(`표지`를 낼 차례)는 첫 수가 아니다.
+    /// assert!(!game.match_view().unwrap().is_first_move_of_round());
+    /// ```
+    pub fn is_first_move_of_round(&self) -> bool {
         self.state.first_move
     }
 }
@@ -831,7 +853,9 @@ impl MatchState {
         //     둘은 같은 값(이을 단어 수 0)을 보고 설정에 따라 갈린다. 사전을 더 조회하지 않는다.
         let last = last_syllable(&word).map_err(|_| EngineError::Internal)?;
         let next = next_chars(last, self.dueum);
-        if continuation_count(&self.counts, &next) == 0 {
+        // `is_dead_end`와 같은 값이다(이을 단어 수 0). 수락 이벤트의 표시에도 쓴다(ADR-0063).
+        let dead_end = continuation_count(&self.counts, &next) == 0;
+        if dead_end {
             if !self.allow_dead_end_words {
                 return reject(RejectReason::DeadEndWord, Some(word));
             }
@@ -851,6 +875,7 @@ impl MatchState {
             word,
             next_chars: next,
             next_player,
+            dead_end,
         }])
     }
 

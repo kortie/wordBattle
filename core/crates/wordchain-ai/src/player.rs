@@ -95,6 +95,8 @@ struct ReplyScan {
 /// - 같은 사전·설정·seed·호출 순서면 같은 계획이 나온다.
 /// - AI가 내는 단어는 ADR-0050 §5의 조건을 모두 만족한다: 등급어, 일반어 일반 명사, 이번 대결의 허용 단어,
 ///   허용 목록으로 풀린 단어가 아님, 금지어·쓴 단어가 아님, 한방단어가 아님, 한방단어가 아닌 이을 단어를 남김.
+/// - 예외는 하나다(ADR-0063): `dead_end_permille`이 0이 아닌 AI(전문가)는 **라운드의 첫 수가 아닌 차례**에
+///   한방단어를 고를 수 있다. 그때도 앞의 여섯 조건(안전 기준)은 그대로이고, 한방단어 금지 설정에서는 고르지 않는다.
 ///
 /// ```
 /// use wordchain_ai::{AiAction, AiLevel, AiParams, AiPlayer, AiSeat, PickPolicy};
@@ -123,6 +125,7 @@ struct ReplyScan {
 ///     give_up_permille: 0,
 ///     think_ms_min: 2_000,
 ///     think_ms_max: 4_000,
+///     dead_end_permille: 0,
 /// };
 /// let seat = AiSeat { player: view.turn_player(), level: AiLevel::Hard };
 /// let mut ai = AiPlayer::with_params(seat, params, 3);
@@ -137,6 +140,8 @@ pub struct AiPlayer {
     rng: AiRng,
     /// 첫 글자 → 낼 수 있는 단어(표기 순). 첫 계획 때 한 번 읽는다
     pool: Option<BTreeMap<char, Vec<Candidate>>>,
+    /// 첫 글자 → 조건 1~4·금지어를 만족하는 **한방단어**(표기 순). `dead_end_permille`이 0이면 늘 비어 있다
+    dead_ends: BTreeMap<char, Vec<String>>,
     /// 끝글자 → 한방단어가 아닌 이을 단어의 기억
     replies: BTreeMap<char, ReplyScan>,
 }
@@ -154,6 +159,7 @@ impl AiPlayer {
             params,
             rng: AiRng::new(match_seed, seat.player),
             pool: None,
+            dead_ends: BTreeMap::new(),
             replies: BTreeMap::new(),
         }
     }
@@ -183,7 +189,10 @@ impl AiPlayer {
         Ok(plan)
     }
 
-    /// 뽑는 순서(고정): 생각하는 시간 → 포기 여부 → 후보 표본.
+    /// 뽑는 순서(고정): 생각하는 시간 → 포기 여부 → (한방단어를 낼 수 있는 차례면) 한방단어 여부·고르기 → 후보 표본.
+    ///
+    /// `dead_end_permille`이 0이면 한방단어 단계에서 난수를 쓰지 않는다 — 쉬움·보통·어려움의 수는
+    /// 전문가를 더하기 전과 같다.
     fn plan_with(
         &mut self,
         rng: &mut AiRng,
@@ -199,6 +208,14 @@ impl AiPlayer {
             return Ok(give_up(GiveUpCause::Chance));
         }
         self.ensure_pool(view, dict)?;
+
+        // ADR-0063: 첫 수가 아닌 차례에는 한방단어를 고를 수 있다(조건 5·6 — 쓰지 않았고 첫 글자가 맞는 것).
+        if let Some(word) = self.pick_dead_end(rng, view) {
+            return Ok(AiPlan {
+                think_ms,
+                action: AiAction::Submit(word),
+            });
+        }
 
         // 쓴 단어를 첫 글자별로 센다(쓴 단어는 모두 허용 단어이므로 첫 글자 표에 들어 있다).
         let mut used_by_first: BTreeMap<char, u32> = BTreeMap::new();
@@ -265,6 +282,32 @@ impl AiPlayer {
         })
     }
 
+    /// 한방단어를 낼 차례면 하나를 고른다 (ADR-0063 §3).
+    ///
+    /// 조건: 조절값이 0이 아님, 한방단어 허용 설정, 라운드의 첫 수가 아님(엔진의 `DeadEndOnFirstMove`와 같은 정의),
+    /// 조건 1~6을 만족하는 한방단어 후보가 1개 이상. 그다음 난수가 `dead_end_permille` 안이면 후보 가운데 무작위로 하나.
+    /// 조건이 맞지 않으면 난수를 쓰지 않는다.
+    fn pick_dead_end(&self, rng: &mut AiRng, view: &MatchView<'_>) -> Option<String> {
+        if self.params.dead_end_permille == 0
+            || !view.allows_dead_end_words()
+            || view.is_first_move_of_round()
+        {
+            return None;
+        }
+        let candidates: Vec<&String> = view
+            .next_chars()
+            .iter()
+            .filter_map(|first| self.dead_ends.get(first))
+            .flatten()
+            .filter(|word| !view.is_used(word))
+            .collect();
+        if candidates.is_empty() || !rng.chance_permille(self.params.dead_end_permille) {
+            return None;
+        }
+        let index = rng.below(candidates.len())?;
+        candidates.get(index).map(|word| (*word).clone())
+    }
+
     /// 생각하는 시간을 범위 안에서 고르게 뽑는다. 항상 난수를 한 번 쓴다.
     fn draw_think_ms(&self, rng: &mut AiRng) -> u32 {
         let max = self.params.think_ms_max.min(MAX_THINK_MS);
@@ -293,6 +336,8 @@ impl AiPlayer {
         graded.dedup_by(|a, b| a.0 == b.0);
         let dueum = view.dueum();
         let mut pool: BTreeMap<char, Vec<Candidate>> = BTreeMap::new();
+        let mut dead_ends: BTreeMap<char, Vec<String>> = BTreeMap::new();
+        let keep_dead_ends = self.params.dead_end_permille > 0;
         for (word, info) in graded {
             if !view.is_app_shown_candidate(&word, &info, vocab_max) {
                 continue;
@@ -303,7 +348,11 @@ impl AiPlayer {
             let next = next_chars(last, dueum);
             let continuations = view.continuation_count(&word);
             if continuations == 0 {
-                continue; // 한방단어 (조건 7의 앞부분 — 설정과 무관하게 내지 않는다)
+                // 한방단어 (조건 7의 앞부분). 전문가만 따로 모아 둔다 — 조건 1~4·금지어는 이미 걸렀다(ADR-0063 §3).
+                if keep_dead_ends {
+                    dead_ends.entry(first).or_default().push(word);
+                }
+                continue;
             }
             let follows_itself = next.contains(&first);
             pool.entry(first).or_default().push(Candidate {
@@ -315,6 +364,7 @@ impl AiPlayer {
             });
         }
         self.pool = Some(pool);
+        self.dead_ends = dead_ends;
         Ok(())
     }
 }

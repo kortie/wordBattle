@@ -66,6 +66,28 @@ internal object WordChainJson {
         throw engineException(error.code, error.message)
     }
 
+    /** 경험치 요청 → JSON 문자열(계약 §15.3). `result`가 `null`이어도 필드를 적는다. */
+    fun encodeProgressRequest(request: ProgressRequest): String =
+        json.encodeToString(ProgressRequest.serializer(), request)
+
+    /**
+     * 경험치 응답을 읽는다(계약 §15.3). `ok:false`면 [WordChainEngineException], 계약과 다르면 [WordChainProtocolException].
+     */
+    fun parseProgressResponse(text: String): ProgressResponse {
+        val root: JsonElement = guarded("progress response") { json.parseToJsonElement(text) }
+        val ok = ((root as? JsonObject)?.get("ok") as? JsonPrimitive)
+            ?.takeIf { !it.isString }
+            ?.booleanOrNull
+            ?: throw WordChainProtocolException("progress response has no boolean 'ok'")
+        if (ok) {
+            return guarded("progress response") {
+                json.decodeFromJsonElement(ProgressResponseWire.serializer(), root)
+            }.toResponse()
+        }
+        val error = guarded("error response") { json.decodeFromJsonElement(FailureWire.serializer(), root) }.error
+        throw engineException(error.code, error.message)
+    }
+
     /** 오류 code → 예외. */
     fun engineException(code: String, message: String): WordChainEngineException =
         if (code == WordChainErrorCodes.NO_START_WORD) NoStartWordException(message)

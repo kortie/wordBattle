@@ -1,7 +1,7 @@
 //! `wordchain-cli simulate` — AI끼리의 대결로 난이도 사이의 승률을 잰다 (ADR-0051, `docs/game-rules.md` 표 M).
 //!
 //! ```text
-//! cargo run --release -p wordchain-cli -- simulate                       # 세 짝, seed 1..=1000
+//! cargo run --release -p wordchain-cli -- simulate                       # 네 짝, seed 1..=1000
 //! cargo run --release -p wordchain-cli -- simulate --seeds confirm        # 확인하는 목록 100001..=101000
 //! cargo run --release -p wordchain-cli -- simulate --pair hard:easy --matches 200 --seed-from 5001
 //! cargo run --release -p wordchain-cli -- simulate --set easy.give_up_permille=500   # 조정할 때만
@@ -28,11 +28,13 @@ pub const CONFIRM_SEED_FROM: u64 = 100_001;
 /// 수용 기준: 1,000대결 가운데 높은 난이도의 승수(관측 82.5% — 95% 신뢰 하한이 약 80%).
 pub const REQUIRED_WINS_PER_1000: u64 = 825;
 
-/// 수용 시험의 세 짝(높은 난이도, 낮은 난이도).
-pub const ACCEPTANCE_PAIRS: [(AiLevel, AiLevel); 3] = [
+/// 수용 시험의 네 짝(높은 난이도, 낮은 난이도). 전문가 대 어려움은 ADR-0063 §5의 새 필수 짝이다.
+/// 전문가 대 보통·쉬움은 참고 짝이라 기본 목록에 없다(`--pair expert:normal`로 돌린다).
+pub const ACCEPTANCE_PAIRS: [(AiLevel, AiLevel); 4] = [
     (AiLevel::Normal, AiLevel::Easy),
     (AiLevel::Hard, AiLevel::Normal),
     (AiLevel::Hard, AiLevel::Easy),
+    (AiLevel::Expert, AiLevel::Hard),
 ];
 
 /// 고정 seed 목록.
@@ -60,7 +62,7 @@ pub struct SimulateArgs {
     #[arg(long, value_name = "PATH")]
     pub dict: Option<PathBuf>,
 
-    /// 붙일 짝 "높은난이도:낮은난이도" (여러 번 줄 수 있다) [기본값: normal:easy, hard:normal, hard:easy]
+    /// 붙일 짝 "높은난이도:낮은난이도" (여러 번 줄 수 있다) [기본값: normal:easy, hard:normal, hard:easy, expert:hard]
     #[arg(long = "pair", value_name = "HIGH:LOW", value_parser = parse_pair)]
     pub pairs: Vec<(AiLevel, AiLevel)>,
 
@@ -78,7 +80,7 @@ pub struct SimulateArgs {
 
     /// 조절값을 바꿔 돌린다(조정할 때만): 난이도.항목=값, 예) easy.give_up_permille=500
     /// 항목: vocab_max(beginner|intermediate|advanced), pick(kind|random|aggressive), sample,
-    /// min_opponent_moves, give_up_permille, think_ms_min, think_ms_max
+    /// min_opponent_moves, give_up_permille, think_ms_min, think_ms_max, dead_end_permille
     #[arg(long = "set", value_name = "LEVEL.FIELD=VALUE", value_parser = parse_override)]
     pub overrides: Vec<Override>,
 
@@ -128,6 +130,7 @@ enum Change {
     GiveUpPermille(u16),
     ThinkMsMin(u32),
     ThinkMsMax(u32),
+    DeadEndPermille(u16),
 }
 
 impl Override {
@@ -141,13 +144,14 @@ impl Override {
             Change::GiveUpPermille(value) => params.give_up_permille = value,
             Change::ThinkMsMin(value) => params.think_ms_min = value,
             Change::ThinkMsMax(value) => params.think_ms_max = value,
+            Change::DeadEndPermille(value) => params.dead_end_permille = value,
         }
     }
 }
 
 fn parse_level(name: &str) -> Result<AiLevel, String> {
     AiLevel::from_name(name)
-        .ok_or_else(|| format!("모르는 난이도 `{name}` (easy, normal, hard 가운데 하나)"))
+        .ok_or_else(|| format!("모르는 난이도 `{name}` (easy, normal, hard, expert 가운데 하나)"))
 }
 
 fn parse_pair(text: &str) -> Result<(AiLevel, AiLevel), String> {
@@ -161,6 +165,14 @@ fn parse_number<T: std::str::FromStr>(field: &str, value: &str) -> Result<T, Str
     value
         .parse()
         .map_err(|_| format!("`{field}`의 값 `{value}`를 수로 읽을 수 없어요"))
+}
+
+fn parse_permille(field: &str, value: &str) -> Result<u16, String> {
+    let permille: u16 = parse_number(field, value)?;
+    if permille > 1_000 {
+        return Err(format!("{field}은 0~1000이어야 해요 (받은 값: {permille})"));
+    }
+    Ok(permille)
 }
 
 fn parse_override(text: &str) -> Result<Override, String> {
@@ -188,15 +200,8 @@ fn parse_override(text: &str) -> Result<Override, String> {
         }),
         "sample" => Change::Sample(parse_number(field, value)?),
         "min_opponent_moves" => Change::MinOpponentMoves(parse_number(field, value)?),
-        "give_up_permille" => {
-            let permille: u16 = parse_number(field, value)?;
-            if permille > 1_000 {
-                return Err(format!(
-                    "give_up_permille은 0~1000이어야 해요 (받은 값: {permille})"
-                ));
-            }
-            Change::GiveUpPermille(permille)
-        }
+        "give_up_permille" => Change::GiveUpPermille(parse_permille(field, value)?),
+        "dead_end_permille" => Change::DeadEndPermille(parse_permille(field, value)?),
         "think_ms_min" => Change::ThinkMsMin(parse_number(field, value)?),
         "think_ms_max" => Change::ThinkMsMax(parse_number(field, value)?),
         other => return Err(format!("모르는 항목 `{other}`")),
@@ -300,7 +305,7 @@ pub fn passes(report: &SeriesReport) -> bool {
             >= REQUIRED_WINS_PER_1000.saturating_mul(u64::from(report.matches))
 }
 
-/// 세 짝(또는 준 짝)을 돌린 결과.
+/// 네 짝(또는 준 짝)을 돌린 결과.
 pub struct Outcome {
     /// 표준 출력에 쓸 글(같은 인자면 글자 단위로 같다)
     pub text: String,
@@ -348,7 +353,7 @@ pub fn simulate(
     for level in AiLevel::ALL {
         let _ = writeln!(
             text,
-            "  {:<6} {}",
+            "  {:<7} {}",
             level.name(),
             describe_params(&table.get(level))
         );
@@ -376,12 +381,13 @@ fn describe_params(params: &AiParams) -> String {
         PickPolicy::Aggressive => "aggressive",
     };
     format!(
-        "vocab_max={vocab} pick={pick} sample={} min_opponent_moves={} give_up_permille={} think_ms={}..={}",
+        "vocab_max={vocab} pick={pick} sample={} min_opponent_moves={} give_up_permille={} think_ms={}..={} dead_end_permille={}",
         params.sample,
         params.min_opponent_moves,
         params.give_up_permille,
         params.think_ms_min,
-        params.think_ms_max
+        params.think_ms_max,
+        params.dead_end_permille
     )
 }
 
@@ -451,14 +457,23 @@ fn describe_series(report: &SeriesReport) -> String {
 fn describe_tally(name: &str, tally: &LevelTally, rounds: u64) -> String {
     let stats = tally.stats;
     let turns = u64::from(stats.ai_moves).saturating_add(u64::from(tally.give_ups()));
-    format!(
-        "  {name:<6} 단어 {}, 확률 포기 {}, 후보 없음 포기 {} (차례의 {:.1}%), 판당 평균 {:.2}번 받아침\n",
+    let mut text = format!(
+        "  {name:<7} 단어 {}, 확률 포기 {}, 후보 없음 포기 {} (차례의 {:.1}%), 판당 평균 {:.2}번 받아침\n",
         stats.ai_moves,
         stats.ai_give_ups_by_chance,
         stats.ai_give_ups_no_candidate,
         100.0 * ratio(u64::from(stats.ai_give_ups_no_candidate), turns),
         ratio(u64::from(stats.ai_moves), rounds)
-    )
+    );
+    // ADR-0063 §4·§5: 한방단어로 낸 수와 그 뒤의 타격 수(한방단어를 내지 않는 난이도는 줄을 쓰지 않는다)
+    if stats.ai_dead_end_moves > 0 || stats.ai_dead_end_hits > 0 {
+        let _ = writeln!(
+            text,
+            "  {name:<7} 한방단어로 낸 수 {}, 그로 인한 타격 {}",
+            stats.ai_dead_end_moves, stats.ai_dead_end_hits
+        );
+    }
+    text
 }
 
 #[cfg(test)]
@@ -508,7 +523,11 @@ mod tests {
             ]
         );
         assert!(args(&["--pair", "hard"]).is_err());
-        assert!(args(&["--pair", "hard:expert"]).is_err());
+        assert!(args(&["--pair", "hard:master"]).is_err());
+        assert_eq!(
+            args(&["--pair", "expert:hard"]).unwrap().pair_list(),
+            vec![(AiLevel::Expert, AiLevel::Hard)]
+        );
     }
 
     #[test]
@@ -528,6 +547,8 @@ mod tests {
             "normal.think_ms_min=100",
             "--set",
             "normal.think_ms_max=200",
+            "--set",
+            "expert.dead_end_permille=250",
         ])
         .unwrap();
         let table = parsed.table();
@@ -539,6 +560,7 @@ mod tests {
         expected.normal.vocab_max = Difficulty::Advanced;
         expected.normal.think_ms_min = 100;
         expected.normal.think_ms_max = 200;
+        expected.expert.dead_end_permille = 250;
         assert_eq!(table, expected);
     }
 
@@ -551,7 +573,8 @@ mod tests {
             "easy.give_up=0.5",
             "easy.pick=nice",
             "easy.vocab_max=expert",
-            "expert.sample=3",
+            "master.sample=3",
+            "expert.dead_end_permille=1001",
             "easy.sample=many",
         ] {
             assert!(args(&["--set", bad]).is_err(), "{bad}");
@@ -567,7 +590,8 @@ mod tests {
         let second = simulate(&dict, "시연용", &parsed).unwrap();
         assert_eq!(first.text, second.text);
         assert_eq!(first.reports, second.reports);
-        assert_eq!(first.reports.len(), 3);
+        assert_eq!(first.reports.len(), 4);
+        assert!(first.text.contains("[expert 대 hard]"), "{}", first.text);
         assert!(first.text.contains("seed 5..=16"), "{}", first.text);
         assert!(first.text.contains("[normal 대 easy]"), "{}", first.text);
         for report in &first.reports {
@@ -641,7 +665,7 @@ mod tests {
     // 실제 사전 DB는 커밋하지 않는 빌드 산출물이다(ADR-0023). 없거나 열 수 없으면 건너뛴다.
     // 결과는 결정론이다: 사전 DB나 조절값 표(`AiParamTable::DEFAULT`)가 바뀌면 승수가 달라진다.
 
-    /// 실제 사전으로 세 짝을 돌리고 짝마다 기준(82.5% 이상, 무효 0)을 넘는지 본다.
+    /// 실제 사전으로 기본 네 짝을 돌리고 짝마다 기준(82.5% 이상, 무효 0)을 넘는지 본다.
     /// 사전이 없으면 건너뛴다.
     fn assert_ordering_on_real_dict(matches: &str, seed_from: u64) {
         let path = crate::default_dict_path();

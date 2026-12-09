@@ -1,0 +1,12 @@
+[package]
+name = "wordchain-progress"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "끝말잇기 배틀의 경험치와 레벨: 낱말 점수 + 승리 점수 표, 레벨 곡선 (ADR-0064). 순수 함수, 저장하지 않는다"
+
+# 외부 의존성 없음 — std만 쓴다(ADR-0064 §3). JSON은 `wordchain-ffi`가 serde로 다룬다.
+[dependencies]
+
+[lints]
+workspace = true

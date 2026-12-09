@@ -11,7 +11,7 @@ name = "wordchain_jni"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# C 함수 다섯 개(wc_*)를 Rust 라이브러리로 물고 그대로 부른다(ADR-0043).
+# C 함수 여섯 개(wc_*)를 Rust 라이브러리로 물고 그대로 부른다(ADR-0043).
 wordchain-ffi = { path = "../wordchain-ffi" }
 # JNI 바인딩(ADR-0043에서 승인). 기본 기능만 쓴다(JVM을 띄우는 invocation 기능은 켜지 않는다).
 jni = { version = "0.22", default-features = false }

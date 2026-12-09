@@ -26,7 +26,8 @@ import kotlinx.serialization.json.put
 // - 읽을 때: 모르는 필드는 무시한다(두 기기의 앱 버전이 다를 수 있다). 모르는 type·깨진 JSON·한도를 넘는 메시지는
 //   null로 돌려준다 — 부르는 쪽은 조용히 버린다. 어디에도 기록하지 않는다(단어가 로그에 남지 않게).
 // - 이 파일에는 BLE 라이브러리의 형이 없다(바이트 배열만 다룬다). 그래서 API 31 미만과 무관하게 JVM에서 시험된다.
-// - 싣지 않는 것: 금지어 목록, 설정, seed, 기기 이름, 자유 글. 이 형식에는 그런 필드가 아예 없다.
+// - 싣지 않는 것: 금지어 목록, 설정, seed, 기기 이름, 자유 글, 고친 이름, 레벨·경험치(ADR-0062·0064).
+//   이 형식에는 그런 필드가 아예 없다.
 
 /** 형식 버전(§14.7의 gameVersion·view의 v). 형식을 바꾸면 올린다. */
 internal const val NEARBY_FORMAT_VERSION = 1
@@ -258,6 +259,8 @@ internal object NearbyWire {
                 put("k", "word")
                 put("p", entry.player)
                 put("w", entry.word)
+                // 한방단어일 때만 "d":true(ABI 4 — §14.7 (2)·§15.2, ADR-0063). 없으면 false. v는 1 그대로.
+                if (entry.deadEnd) put("d", true)
             }
             is LogEntry.Hit -> {
                 put("k", "hit")
@@ -276,7 +279,12 @@ internal object NearbyWire {
         val o = element as? JsonObject ?: return null
         return when (o.string("k")) {
             "start" -> LogEntry.Start(o.string("w") ?: return null)
-            "word" -> LogEntry.Word(o.seat("p") ?: return null, o.string("w") ?: return null)
+            "word" -> LogEntry.Word(
+                o.seat("p") ?: return null,
+                o.string("w") ?: return null,
+                // 없거나 bool이 아니면 false(옛 앱의 view도 그대로 읽힌다).
+                deadEnd = (o["d"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: false,
+            )
             "hit" -> LogEntry.Hit(o.seat("a") ?: return null, o.seat("d") ?: return null, hitCauseOf(o.string("c")) ?: return null)
             "round" -> LogEntry.Round(o.int("n") ?: return null)
             else -> null

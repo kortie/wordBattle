@@ -23,8 +23,11 @@ sealed interface LogEntry {
     /** 시작 단어(가운데). */
     data class Start(val word: String) : LogEntry
 
-    /** 수락된 단어(0번 왼쪽, 1번 오른쪽). */
-    data class Word(val player: Int, val word: String) : LogEntry
+    /**
+     * 수락된 단어(0번 왼쪽, 1번 오른쪽). [deadEnd]는 엔진의 word_accepted.dead_end 값 그대로(이을 단어가 없는 한방단어 —
+     * 표시용, ADR-0063). BLE view에서는 "d":true로 실린다(ffi-contract §14.7 (2)).
+     */
+    data class Word(val player: Int, val word: String, val deadEnd: Boolean = false) : LogEntry
 
     /** 타격 시스템 줄(가운데). */
     data class Hit(val attacker: Int, val defender: Int, val cause: HitCause) : LogEntry
@@ -78,6 +81,20 @@ data class MatchSnapshot(
     }
 
     val isMyTurn: Boolean get() = phase == Phase.Playing && turnPlayer == you
+
+    /**
+     * "이을 낱말이 없어요" 안내를 보일 때(ADR-0063, game-rules §9.1): 내 차례이고, 기록의 마지막 줄이 **상대가 낸** 단어이며
+     * 엔진이 그 단어를 한방단어라고 알려 줬다. 판정이 아니라 엔진 값의 표시다. 거절 안내가 떠 있으면 그것이 먼저다.
+     */
+    val deadEndHint: Boolean
+        get() {
+            if (!isMyTurn || end != null) return false
+            val last = log.lastOrNull() as? LogEntry.Word ?: return false
+            return last.deadEnd && last.player != you
+        }
+
+    /** 기록에서 센 내 자리의 수락 단어 수(경험치 요청용 — ADR-0064 §1. 판정이 아니다). */
+    val myAcceptedWords: Int get() = log.count { it is LogEntry.Word && it.player == you }
 }
 
 /** 응답 하나를 접은 결과. */
@@ -124,7 +141,7 @@ object SnapshotFolder {
 
                 is GameEvent.WordAccepted -> {
                     s = s.copy(
-                        log = s.log + LogEntry.Word(event.player, event.word),
+                        log = s.log + LogEntry.Word(event.player, event.word, event.deadEnd),
                         nextChars = event.nextChars,
                         turnPlayer = event.nextPlayer,
                         turn = s.turn + 1,

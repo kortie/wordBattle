@@ -16,9 +16,88 @@ fn full_response_examples() -> Vec<Value> {
 }
 
 #[test]
-fn abi_version_is_3() {
-    assert_eq!(wc_abi_version(), 3);
-    assert_eq!(WC_ABI_VERSION, 3);
+fn abi_version_is_4() {
+    assert_eq!(wc_abi_version(), 4);
+    assert_eq!(WC_ABI_VERSION, 4);
+}
+
+/// §15.2의 예시 둘: `"expert"`가 든 `start_match`와 `dead_end`가 든 `word_accepted`.
+fn section_15_2_examples() -> Vec<Value> {
+    let examples = contract_examples("\n### 15.2 `\"expert\"`", "\n### 15.3");
+    assert_eq!(examples.len(), 2, "§15.2의 예시 수가 바뀌었다");
+    examples
+}
+
+/// §15.2: `"expert"` 자리가 든 `start_match` 예시가 그대로 읽혀 대결이 시작되고,
+/// 첫 선공·시작 단어는 같은 seed의 ABI 3 예시(쉬움)와 같다(회귀).
+#[test]
+fn start_match_with_an_expert_seat_is_accepted() {
+    let example = section_15_2_examples()[0].clone();
+    assert_eq!(
+        example["config"]["ai_players"],
+        json!([{"player":1,"level":"expert"}])
+    );
+    assert_eq!(example["config"]["banned_categories"], json!(["metal"]));
+    // 가짜 사전(`FAKE_CATEGORIES`)은 `metal`을 모른다. 카테고리만 빼고 나머지는 예시 그대로 보낸다
+    // (`metal`의 해석은 사전 시험의 몫이다).
+    let mut expert = example.clone();
+    expert["config"]["banned_categories"] = json!([]);
+    let mut easy = expert.clone();
+    easy["config"]["ai_players"] = json!([{"player":1,"level":"easy"}]);
+
+    let first = Engine::new(ai_dictionary()).send(&expert);
+    let second = Engine::new(ai_dictionary()).send(&easy);
+    assert_eq!(first["ok"], true, "{first}");
+    assert_eq!(first["events"][0]["type"], "match_started");
+    assert_eq!(first, second);
+
+    // ABI 3의 예시(§14.2, 쉬움)도 그대로 된다.
+    let abi3 = Engine::new(ai_dictionary()).send(&ai_start_match_example());
+    assert_eq!(abi3["ok"], true, "{abi3}");
+
+    // 네 난이도가 모두 읽히고, 모르는 값은 여전히 invalid_command다.
+    for level in ["easy", "normal", "hard", "expert"] {
+        let mut command = expert.clone();
+        command["config"]["ai_players"][0]["level"] = json!(level);
+        assert_eq!(
+            Engine::new(ai_dictionary()).send(&command)["ok"],
+            true,
+            "{level}"
+        );
+    }
+    for level in ["Expert", "master", ""] {
+        let mut command = expert.clone();
+        command["config"]["ai_players"][0]["level"] = json!(level);
+        let response = Engine::new(ai_dictionary()).send(&command);
+        assert_eq!(common::error_code(&response), "invalid_command", "{level}");
+    }
+}
+
+/// §15.2: `word_accepted.dead_end` 예시를 코어 이벤트로 읽고 쓰면 글자 그대로 같은 값이다.
+#[test]
+fn word_accepted_dead_end_example_round_trips() {
+    let example = section_15_2_examples()[1].clone();
+    assert_eq!(example["dead_end"], true);
+    let event: wordchain_core::Event = serde_json::from_value(example.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&event).unwrap(), example);
+}
+
+/// §15.2: 이을 단어가 없는 끝글자로 수락된 단어는 `dead_end: true`다(사람의 단어도 싣는다).
+#[test]
+fn a_word_with_no_continuation_is_accepted_with_dead_end_true() {
+    // 작은 사전: `차표`(이을 말 `표범`이 있다) → `표범`(`범`으로 시작하는 말이 없다 — 한방단어).
+    // 첫 수에는 한방단어를 낼 수 없으므로(ADR-0057) 둘째 수에서 낸다.
+    let engine = Engine::new(small_dictionary());
+    start_with(&engine, &start_match(0), 0, "기차");
+    let first = engine.apply(r#"{"type":"submit_word","player":0,"word":"차표"}"#);
+    assert_eq!(first["events"][0]["type"], "word_accepted", "{first}");
+    assert_eq!(first["events"][0]["dead_end"], false, "{first}");
+    let second = engine.apply(r#"{"type":"submit_word","player":1,"word":"표범"}"#);
+    assert_eq!(
+        second["events"],
+        json!([{"type":"word_accepted","player":1,"word":"표범","next_chars":["범"],"next_player":0,"dead_end":true}]),
+        "{second}"
+    );
 }
 
 /// §14.2: `ai_players`가 없거나 `[]`이면 ABI 2와 같은 응답이다(같은 seed → 같은 선공·시작 단어).
@@ -94,7 +173,7 @@ fn start_match_with_an_ai_seat_starts_like_the_same_seed_without_ai() {
     assert_eq!(first["ok"], true, "{first}");
     assert_eq!(first["events"].as_array().unwrap().len(), 1, "{first}");
     assert_eq!(first["events"][0]["type"], "match_started");
-    assert_eq!(first["timer"]["remaining_ms"], 20000);
+    assert_eq!(first["timer"]["remaining_ms"], 30000);
     // 이벤트의 모양도 같다 — 어느 자리가 AI인지는 싣지 않는다.
     assert_eq!(first, second);
 }
@@ -167,7 +246,7 @@ fn the_ai_move_arrives_in_a_tick_response_and_matches_the_documented_examples() 
                 let next = engine.apply(r#"{"type":"tick","elapsed_ms":250}"#);
                 assert_eq!(
                     next,
-                    json!({"ok":true,"events":[],"timer":{"player":0,"remaining_ms":19750,"limit_ms":20000}})
+                    json!({"ok":true,"events":[],"timer":{"player":0,"remaining_ms":29750,"limit_ms":30000}})
                 );
                 moved.get_or_insert(response);
             }
@@ -217,7 +296,7 @@ fn two_ai_seats_play_one_move_per_tick() {
         }
         other => panic!("AI의 tick에서 나올 수 없는 이벤트: {other}"),
     }
-    assert_eq!(response["timer"]["remaining_ms"], 20000, "{response}");
+    assert_eq!(response["timer"]["remaining_ms"], 30000, "{response}");
 
     // 두 자리 모두 바깥 명령을 받지 않는다.
     for player in [0, 1] {
@@ -390,8 +469,8 @@ fn accepted_word_hands_the_turn_over_and_restarts_the_timer() {
         response,
         json!({
             "ok": true,
-            "events": [{"type":"word_accepted","player":0,"word":"차표","next_chars":["표"],"next_player":1}],
-            "timer": {"player":1,"remaining_ms":20000,"limit_ms":20000}
+            "events": [{"type":"word_accepted","player":0,"word":"차표","next_chars":["표"],"next_player":1,"dead_end":false}],
+            "timer": {"player":1,"remaining_ms":30000,"limit_ms":30000}
         })
     );
 }
@@ -474,7 +553,7 @@ fn timeout_gives_a_hit_and_resets_the_round_in_one_response() {
     // 선공이 1이면 §5.9 "시간 초과 → 타격 → 라운드 리셋" 예시와 같은 값이 된다.
     start_with(&engine, &start_match(0), 1, "기차");
 
-    let warned = engine.apply(r#"{"type":"tick","elapsed_ms":15000}"#);
+    let warned = engine.apply(r#"{"type":"tick","elapsed_ms":25000}"#);
     assert_eq!(
         warned["events"],
         json!([{"type":"timer_warning","player":1,"remaining_ms":5000}])

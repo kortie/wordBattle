@@ -17,11 +17,14 @@ import app.wordchain.game.TurnTimer
  */
 class ToyEngine(
     private val hitsToWin: Int = 3,
-    private val limitMs: Long = 20_000,
+    private val limitMs: Long = 30_000,
 ) : GameEngine {
     val calls = mutableListOf<String>()
     val configs = mutableListOf<StartConfig>()
     val rejects = mutableMapOf<String, RejectReason>()
+
+    /** 받아들일 때 dead_end: true로 알릴 단어(엔진이 계산한 값을 흉내 — 앱이 그 값을 옮기는지만 본다). */
+    val deadEnds = mutableSetOf<String>()
 
     /** 참이면 숨김 사유에도 단어를 실어 보낸다(앱의 방어를 보려고). 실제 엔진은 싣지 않는다. */
     var leakHiddenWords = false
@@ -61,7 +64,7 @@ class ToyEngine(
         turn = 1 - turn
         remaining = limitMs
         warned = false
-        return ok(listOf(GameEvent.WordAccepted(player, word, listOf(word.takeLast(1)), turn)))
+        return ok(listOf(GameEvent.WordAccepted(player, word, listOf(word.takeLast(1)), turn, deadEnd = word in deadEnds)))
     }
 
     override fun giveUpTurn(player: Int): EngineReply {

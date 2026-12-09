@@ -10,8 +10,8 @@
 # 기준치(합격선)는 config/thresholds.yaml (docs/thresholds.md 운영 규칙).
 
 matching:
-  window_ms: 300
-  rssi_min_dbm: -70
+  window_ms: 800
+  rssi_min_dbm: -90
   rssi_strong_dbm: -30       # RSSI 정규화 상한 (이 이상은 1.0)
   weight_time: 0.3           # D11: 가장 가까운 기기 우선 → RSSI 가중치를 크게 (시간은 F5 창이 이미 거른다)
   weight_rssi: 0.7

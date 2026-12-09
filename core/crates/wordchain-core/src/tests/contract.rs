@@ -141,6 +141,7 @@ fn every_event_example_in_the_contract_round_trips() {
             word: "능력".into(),
             next_chars: vec!['력', '역'],
             next_player: P1,
+            dead_end: false,
         },
         reject(RejectReason::InvalidInput, None),
         reject(RejectReason::TooShort, None),
@@ -238,7 +239,7 @@ fn engine_output_matches_the_contract_shapes() {
     );
     assert_eq!(
         serde_json::to_value(g.state.turn_timer()).unwrap(),
-        json!({"player":0,"remaining_ms":20000,"limit_ms":20000})
+        json!({"player":0,"remaining_ms":30000,"limit_ms":30000})
     );
     g.tick(11_000);
     assert_eq!(
@@ -247,7 +248,7 @@ fn engine_output_matches_the_contract_shapes() {
     );
     assert_eq!(
         serde_json::to_value(g.state.turn_timer()).unwrap(),
-        json!({"player":0,"remaining_ms":9000,"limit_ms":20000})
+        json!({"player":0,"remaining_ms":19000,"limit_ms":30000})
     );
     assert_eq!(
         serde_json::to_value(g.submit(P0, "차삐삐")).unwrap(),
@@ -259,10 +260,10 @@ fn engine_output_matches_the_contract_shapes() {
     );
     assert_eq!(
         serde_json::to_value(g.submit(P0, "차표")).unwrap(),
-        json!([{"type":"word_accepted","player":0,"word":"차표","next_chars":["표"],"next_player":1}])
+        json!([{"type":"word_accepted","player":0,"word":"차표","next_chars":["표"],"next_player":1,"dead_end":false}])
     );
     assert_eq!(
-        serde_json::to_value(g.tick(20_000)).unwrap(),
+        serde_json::to_value(g.tick(30_000)).unwrap(),
         json!([
             {"type":"attack_hit","attacker":0,"defender":1,"hits":[1,0],"cause":"timeout"},
             {"type":"round_reset","round":2,"first_player":1,"start_word":"녹차","next_chars":["차"]}

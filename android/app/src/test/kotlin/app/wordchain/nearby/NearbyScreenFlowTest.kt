@@ -85,14 +85,14 @@ class NearbyScreenFlowTest {
 
     /** 두 기기가 세션에 들어간다(이름 글은 각 기기가 받은 그대로 — 이상한 글도). */
     private fun join(hostSeesGuestAs: String = "a1-0002", guestSeesHostAs: String = "a0-0001") {
-        hostGateway.lobby.value = NearbyLobby.InSession
-        guestGateway.lobby.value = NearbyLobby.InSession
+        hostGateway.lobby.value = NearbyLobby.InSession()
+        guestGateway.lobby.value = NearbyLobby.InSession()
         hostGateway.inSession = true
         guestGateway.inSession = true
         clients[HOST] = hostClient
         host.onJoin(HOST, now)
         hostClient.onParticipants(null)
-        assertEquals(NearbyStage.WaitingForFriend, hostFlow.stage)
+        assertEquals(NearbyStage.WaitingForFriend(), hostFlow.stage)
         clients[GUEST] = guestClient
         host.onJoin(GUEST, now)
         hostClient.onParticipants(hostSeesGuestAs)
@@ -352,6 +352,22 @@ private class CoreGateway(private val core: NearbyClientCore) : NearbyMatchGatew
 
     override fun retry() {
         calls += "retry"
+    }
+
+    override fun openCodeEntry() {
+        calls += "openCodeEntry"
+    }
+
+    override fun closeCodeEntry() {
+        calls += "closeCodeEntry"
+    }
+
+    override fun joinWithCode(code: String) {
+        calls += "joinWithCode"
+    }
+
+    override fun answerCodeJoin(accept: Boolean) {
+        calls += "answerCodeJoin:$accept"
     }
 
     override fun onInputChange(text: String) = core.onInputChange(text)

@@ -1,6 +1,6 @@
 # ADR-0050: AI 상대는 Rust의 새 크레이트 `wordchain-ai` — 사람과 같은 명령으로 두는 "코드로 된 선수", `start_match`에 생략 가능한 `ai_players`, AI의 수는 `tick`에서 나온다 (ABI 3)
 
-- 상태: 승인(Accepted) — 2026-12-07 사용자 결정(새 크레이트 `wordchain-ai`, `ai_players`, `ai_controlled`, **ABI 3** — 추천안 그대로). §4의 조절값은 여전히 재지 않은 초기값이다(ADR-0051의 시뮬레이션으로 맞춘다). JSON과 시그니처의 확정은 ② 계약(`ffi-contract.md` §14 — 제안, 사용자 승인 대기)
+- 상태: 승인(Accepted) — 보완 → [ADR-0063](ADR-0063-ai-level-expert-plays-dead-end-words.md)(전문가 난이도, 전문가만 둘째 수부터 한방단어, ABI 4 — 2026-12-09). 2026-12-07 사용자 결정(새 크레이트 `wordchain-ai`, `ai_players`, `ai_controlled`, **ABI 3** — 추천안 그대로). §4의 조절값은 여전히 재지 않은 초기값이다(ADR-0051의 시뮬레이션으로 맞춘다). JSON과 시그니처의 확정은 ② 계약(`ffi-contract.md` §14 — 제안, 사용자 승인 대기)
 - 날짜: 2026-12-07
 - 결정자: 사용자 결정 (2026-12-07 승인, 오케스트레이터 전달) (**AI 상대와 난이도 3단계는 사용자 요청** — 2026-12-07 오케스트레이터 전달. 구조·계약·조절값은 architect 추천안. 시그니처와 JSON은 ② 계약 단계에서 `ffi-bridge` 검토 뒤 확정)
 - 관련 요구사항: R2, R3, R4, R5, R6

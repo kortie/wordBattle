@@ -4,7 +4,7 @@ import kotlin.random.Random
 
 // 선수 이름(ADR-0056). 앱이 켜질 때 "동물 이름 + 4자리 숫자"를 무작위로 만든다(예: 펭귄1234).
 // - 아이가 이름을 눌러 고칠 수 있다(최대 8자, 한글·영문·숫자만). 비우면 만든 이름으로 돌아간다.
-//   고친 이름은 저장하지 않는다 — 앱을 다시 켜면 새 이름.
+//   만든 이름·고친 이름은 이 기기에만 저장한다(ProfileStore, ADR-0062).
 // - BLE 대결에서는 자유 글을 보내지 않는다. 보내는 것은 만든 이름의 (동물 번호, 숫자)뿐이고
 //   형식은 `a<번호>-<숫자 4자리>`다(ffi-contract §14.7 (4), [NearbyName]).
 
@@ -59,7 +59,7 @@ data class NearbyName(val animal: Int, val number: Int) {
 
 /**
  * 내 이름. [custom]이 있으면 그것을 보이고, 없으면 동물 이름 + 4자리 숫자.
- * [custom]은 이 기기 화면에만 쓰고 저장하지도 보내지도 않는다.
+ * [custom]은 이 기기에만 저장하고(ADR-0062) BLE로 보내지 않는다.
  */
 data class PlayerName(val animal: Int, val number: Int, val custom: String? = null) {
     val generated: String get() = Animals.NAMES[animal.coerceIn(0, Animals.NAMES.lastIndex)] + formatNumber(number)

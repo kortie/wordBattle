@@ -43,7 +43,8 @@ class NearbyBoundaryTest {
             assertFalse("${f.rel()} logs", Regex("""\bLog\.[a-z]\(""").containsMatchIn(text) || "println(" in text || "debugLog" in text)
             assertFalse("${f.rel()} reads socials", Regex("""\.socials\b""").containsMatchIn(text.replace(Regex("//.*"), "")))
             assertFalse("${f.rel()} sends social", "sendSocial" in text)
-            assertFalse("${f.rel()} uses code/QR join", "joinWithCode" in text || "joinWithQr" in text)
+            // 방 번호 합류는 쓴다(ADR-0065). QR은 여전히 없다(ADR-0055).
+            assertFalse("${f.rel()} uses QR join", "joinWithQr" in text || "refreshQr" in text || ".qr" in text)
         }
     }
 

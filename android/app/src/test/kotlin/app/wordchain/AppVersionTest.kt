@@ -28,7 +28,7 @@ class AppVersionTest {
         assertEquals("1.2.3", AppVersion.display(1, 2, 3))
     }
 
-    /** gradle이 만든 값(BuildConfig)이 같은 식을 따르는가. 이번 판은 1.1.0 / 10100. */
+    /** gradle이 만든 값(BuildConfig)이 같은 식을 따르는가. 이번 판은 1.2.0 / 10200. */
     @Test
     fun buildConfig_followsFormula() {
         val code = AppVersion.code(BuildConfig.VERSION_MAJOR, BuildConfig.VERSION_MINOR, BuildConfig.VERSION_PATCH)
@@ -37,8 +37,8 @@ class AppVersionTest {
             AppVersion.name(BuildConfig.VERSION_MAJOR, BuildConfig.VERSION_MINOR, BuildConfig.VERSION_PATCH),
             BuildConfig.VERSION_NAME,
         )
-        assertEquals(10100, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
-        assertEquals("1.1", AppVersion.current)
+        assertEquals(10200, BuildConfig.VERSION_CODE)
+        assertEquals("1.2.0", BuildConfig.VERSION_NAME)
+        assertEquals("1.2", AppVersion.current)
     }
 }

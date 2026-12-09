@@ -88,6 +88,13 @@ object Dims {
     /** 누를 것의 최소 크기. */
     val Touch = 48.dp
 
+    /** 방 번호 키패드의 키 높이(52dp + 아래 그림자 4dp = 누르는 영역 56dp, ADR-0065 §2). */
+    val KeypadKeyHeight = 52.dp
+
+    /** 방 번호 칸 하나(숫자 6칸). */
+    val CodeSlotWidth = 40.dp
+    val CodeSlotHeight = 52.dp
+
     // 그림 크기 — 360dp 폭 세로 화면에서 대결 화면 위쪽(이름·풍선)이 화면 높이의 1/4을 넘지 않게.
     val HeaderBalloon = 20.dp
     val HeaderAiFace = 26.dp
@@ -127,6 +134,9 @@ object TextSize {
 
     /** BLE 합류의 확인 숫자(2자리, Noto Sans KR Bold — 두 화면을 견주기 쉽게 크게, ADR-0052 §5). */
     const val CODE = 44
+
+    /** 방 번호 키패드의 숫자(버튼 글자 18보다 크게, ADR-0065 §2). */
+    const val KEYPAD = 24
 
     /** 풍선이 터질 때의 "뿅". */
     const val POP = 16

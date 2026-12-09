@@ -39,13 +39,14 @@
   첫 수로 내면 `DeadEndOnFirstMove`로 거절되고 그 뒤에는 쓸 수 있다. 앱은 엔진에 늘 `allow_dead_end_words: true`를 보낸다. 엔진의 금지 설정(`DeadEndWord`)은 CLI·시험용. AI는 한방단어를 내지 않는다(ADR-0050).
 - **금속 이름**(예: 마그네슘)은 선택 금지 카테고리 `metal`이며 **앱 기본값이 막기 켜짐**(설정에서 끌 수 있다, ADR-0058).
   라운드 시작 단어는 이을 단어 100개 이상 + **한방단어가 아닌 이을 단어 1개 이상**이어야 한다(그대로).
-- **대전 방식**(ADR-0048): 기본은 **한 기기에서 AI와 대결**(사람 = 자리 0, AI = 자리 1, 난이도 쉬움/보통/어려움, 기본 쉬움).
+- **대전 방식**(ADR-0048): 기본은 **한 기기에서 AI와 대결**(사람 = 자리 0, AI = 자리 1, 난이도 쉬움/보통/어려움/**전문가**, 기본 쉬움 — 전문가 AI만 라운드 둘째 수부터 한방단어를 낸다, ADR-0063).
   사람끼리는 **가까운 두 기기(BLE)** 로만 한다(Android 12 이상 기기에서만 보인다 — ADR-0053). 한 기기를 번갈아 쓰는 방식(핫시트)은 없다.
+- **경험치·레벨**(ADR-0064): 이긴 대결의 난이도별 점수 + 낱말 점수로 경험치가 쌓이고 레벨이 오른다. 계산은 Rust(`wordchain-progress`), 저장은 `profile`의 `xp_total` 하나. BLE로 보내지 않는다.
 - **AI 난이도**(ADR-0050·0051): AI끼리 1,000번 대결하면 높은 난이도가 바로 아래 난이도를 80% 이상 이긴다(`wordchain-cli simulate`로 확인).
   AI는 기초사전 등급어 가운데 안전 기준을 통과한 일반 명사만 낸다. AI는 시간 초과로 지지 않고, 못 이으면 포기한다.
-- 제한시간 **20초 고정**(설정 없음).
+- 제한시간 **30초 고정**(설정 없음, ADR-0061 — ADR-0013 대체).
 - **오답 시 재입력 허용**: 거절돼도 턴이 넘어가지 않고 다시 입력할 수 있다. 타이머는 리셋되지 않고
-  **이미 쓴 시간에서 이어서** 흐른다(20초 중 8초 쓰고 거절 → 남은 12초 안에 재입력). 시간이 다 되면 그때 실패.
+  **이미 쓴 시간에서 이어서** 흐른다(30초 중 8초 쓰고 거절 → 남은 22초 안에 재입력). 시간이 다 되면 그때 실패.
 - **거절 사유는 아이에게 구체적으로 알려준다**(사유별 안내 문구, `docs/game-rules.md`). 단, 거절된 단어는 **사전에 있고 금지어·금지 카테고리에 걸리지 않을 때만** 화면에 다시 띄운다(사전에 없는 말은 입력창에만 남김, ADR-0020). 이번 대결에서 끈 종류(방언 등)·인명도 다시 띄우지 않는다(ADR-0024). 숨김 사유 3종은 "이번 대결에서는 쓸 수 없는 단어예요. 다른 단어를 찾아봐요" 한 문구로 통일(ADR-0021).
 
 ---
@@ -67,6 +68,7 @@
 │        │                                                                     │
 │  wordchain-ffi     (C ABI wc_*, JSON 직렬화, 얇은 어댑터만)                   │
 │        │                                                                     │
+│  wordchain-progress (경험치·레벨 계산, 순수 함수 — ADR-0064)
 │  wordchain-ai      (AI 상대, 난이도 조절값, 대결 운전기)                      │
 │        │                                                                     │
 │  wordchain-core    (규칙 엔진, 상태 머신, 판정, 이벤트)                       │
@@ -107,7 +109,7 @@
 │   └── decisions/ADR-NNNN-*.md
 ├── core/                      # Rust workspace
 │   ├── Cargo.toml
-│   ├── crates/{wordchain-core,wordchain-hangul,wordchain-dict,wordchain-ai,wordchain-ffi,wordchain-jni,wordchain-cli}
+│   ├── crates/{wordchain-core,wordchain-hangul,wordchain-dict,wordchain-ai,wordchain-progress,wordchain-ffi,wordchain-jni,wordchain-cli}
 │   └── tools/dict-builder
 ├── android/                   # Android 프로젝트 (Gradle)
 │   └── app/
@@ -179,7 +181,7 @@ pub enum RejectReason { InvalidInput, TooShort, WrongStartChar, AlreadyUsed, Ban
 | 에이전트 | 역할 | 쓰기 권한 범위 |
 |----------|------|----------------|
 | `architect` | 구조 설계, ADR, 인터페이스 정의. **구현 코드 작성 금지** | `docs/` |
-| `rust-core` | 규칙 엔진·한글 처리·상태 머신·AI 상대 구현(TDD) | `core/crates/wordchain-{core,hangul,cli,ai}` |
+| `rust-core` | 규칙 엔진·한글 처리·상태 머신·AI 상대·경험치 계산 구현(TDD) | `core/crates/wordchain-{core,hangul,cli,ai,progress}` |
 | `dictionary-data` | 사전 데이터 파이프라인, 인덱스, 카테고리 매핑 | `core/crates/wordchain-dict`, `core/tools/dict-builder`, `docs/dictionary-data.md`, `docs/categories.md` |
 | `ffi-bridge` | C ABI, JNI 크레이트, 네이티브 빌드, Kotlin 브리지, 빌드·검사 스크립트 | `core/crates/wordchain-{ffi,jni}`, `android/app/src/*/kotlin/**/bridge/`, `android/app/libs/`, `scripts/` |
 | `android-client` | 화면(Compose), 입력, 풍선 연출, 대결 진행, BLE 근접 대결 | `android/` (`bridge/`·`jniLibs/`·`libs/`·`assets/dict/` 제외) |
@@ -234,7 +236,7 @@ cargo run --release -p dict-builder -- all --out ../android/app/src/main/assets/
 - 입력 문자열은 **NFC 정규화 + 공백 제거** 후 판정.
 
 ### Android / Kotlin
-- 판정 로직을 Kotlin에 중복 구현하지 않는다. 화면 표시용 값(다음 시작 글자, 남은 풍선 수의 바탕이 되는 점수)도 엔진 이벤트 값을 쓴다.
+- 레벨·경험치를 Kotlin에서 계산하지 않는다(저장은 `profile`의 `xp_total`·이름 키뿐, ADR-0062·0064). 판정 로직을 Kotlin에 중복 구현하지 않는다. 화면 표시용 값(다음 시작 글자, 남은 풍선 수의 바탕이 되는 점수)도 엔진 이벤트 값을 쓴다.
 - 네이티브 호출은 `bridge/`의 `NativeEngine` 한 곳에서만. 다른 패키지는 `WordChainEngine` 인터페이스에 의존한다.
 - BLE 라이브러리의 타입은 `nearby/` 패키지 안에서만 쓴다. API 31 미만 기기에서는 "가까운 친구와 대결"을 보이지 않고 `nearby/`를 건드리지 않는다(ADR-0053).
 - Play Billing 타입은 `billing/` 패키지 안에서만 쓴다. About 밖의 화면은 후원을 참조하지 않는다. 구매 토큰을 logcat에 쓰지 않는다(ADR-0060).
@@ -257,8 +259,10 @@ cargo run --release -p dict-builder -- all --out ../android/app/src/main/assets/
   교사/보호자는 카테고리를 **추가**할 수 있고, 기본 프리셋은 **끌 수 없다**(MVP에는 해제 수단 없음, 2026-12-04 사용자 결정).
 - 대결 연출은 **풍선**이다(ADR-0044): 터질 때는 색종이·"뿅"만 흩어진다. 피·부상·손상 표현, 폭발·불, 무기 묘사, 진 쪽을 놀리는 표현 없음. 번쩍임 없음.
 - 오답 메시지는 비난하지 않는 표현: "아쉬워요! 사전에 없는 단어예요 📖" (❌ "틀렸습니다")
-- 개인정보(실명, 사진, 위치) 수집·저장 금지. 가까이 있는 기기를 찾는 데 위치 권한을 쓰지 않는다. 플레이어 이름은 앱이 무작위로 만든다(동물 이름 + 4자리 숫자). 눌러서 고칠 수 있지만(최대 8자, 한글·영문·숫자) **고친 이름은 기기에 저장하지 않고 BLE로 보내지 않는다** — BLE 대결에서는 동물 번호와 숫자만 오간다(ADR-0056). 기기 이름·자유 글·관전자 없음(ADR-0052).
+- 개인정보(실명, 사진, 위치)를 묻거나 수집하지 않는다. 가까이 있는 기기를 찾는 데 위치 권한을 쓰지 않는다. 플레이어 이름은 앱이 무작위로 만든다(동물 이름 + 4자리 숫자). 눌러서 고칠 수 있고(최대 8자, 한글·영문·숫자) 이름은 **이 기기에만 저장하며 바꾸거나 '새 이름 받기'를 할 때까지 유지한다. 고친 이름은 BLE로 보내지 않는다**(ADR-0062) — BLE 대결에서는 동물 번호와 숫자만 오간다(ADR-0056). 기기 이름·자유 글·관전자 없음(ADR-0052).
+- 경험치·레벨은 이 기기의 숫자일 뿐 BLE로 보내지 않는다. 날마다 받는 보상·연속 보너스·순위표·알림·레벨로 열리는 기능·경험치 잃기·결제로 얻기를 두지 않는다. 레벨업 연출은 결과 화면에서 한 번, 색종이만(ADR-0064).
 - 광고·외부 링크 없음. **결제는 About 화면의 후원(`coffee`) 하나뿐**이고 어른 확인 뒤에만 열리며 아무 기능도 열지 않는다(ADR-0060). About의 문의 메일은 누를 수 없는 글자다(ADR-0059). APK의 권한은 **블루투스 세 가지(`BLUETOOTH_SCAN`·`BLUETOOTH_ADVERTISE`·`BLUETOOTH_CONNECT`)와 `com.android.vending.BILLING`뿐**이어야 한다. `INTERNET` 등 네트워크 권한과 위치 권한이 없어야 한다(디버그·배포 APK 둘 다 `scripts/check-apk-permissions.sh` 통과가 출시 조건, ADR-0054·0060).
+- BLE 합류는 부딪히기가 기본이고, 막히면 방 번호(숫자 6자리, 방장 화면에만 보이며 광고·저장·기록 없음)와 확인 숫자, 방장 승인으로 들어온다(ADR-0065).
 - 블루투스 권한은 "가까운 친구와 대결"에 들어갈 때만, 앱의 안내 화면(어른과 함께) 뒤에 묻는다. 거절해도 AI 대결은 된다.
 - 교사가 넣은 금지어 목록은 설정 화면('어른과 함께 정해요' 구역)에서만 보이고 기기에 저장하지 않는다(대결·결과 화면 비표시, 교실 사용 전제 — 2026-12-04 사용자 결정). BLE 대결에서 상대 기기로 보내지 않는다.
 
@@ -314,7 +318,11 @@ cargo run --release -p dict-builder -- all --out ../android/app/src/main/assets/
 - [x] R6 보완: 오프라인 = 인터넷 없음, 권한은 블루투스 세 가지뿐(허용 목록 검사) (ADR-0054)
 - [x] BLE Proximity 0.1.0과 딸린 의존성, 파일은 `android/app/libs/`에 체크섬과 함께 커밋, QR 없음 (ADR-0055)
 - [x] 동물 테마는 MVP에 두지 않음 (ADR-0039·0040 반려). 화면 개편(ADR-0028~0032)은 ADR-0044·0046으로 대체, ADR-0023의 Unity 부분은 ADR-0041·0047로 대체
-- [ ] ABI 3 계약 초안(`docs/ffi-contract.md` §14) 승인 — 게이트 ②
+- [x] ABI 3 계약 초안 승인, ABI 4로 확장(`docs/ffi-contract.md` §14·§15, 2026-12-09)
+- [x] 제한시간 30초(ADR-0061), 이름 기기 저장(ADR-0062), 전문가 난이도(ADR-0063), 경험치·레벨(ADR-0064) — 2026-12-09 사용자 결정(추천안 전부)
+- [x] 방 번호로 들어가기 보조 합류, 친구 없이 5분이면 방 닫기, 연속 3번 실패 시 30초 쉬기 (2026-12-09 사용자 결정, ADR-0065)
+- [ ] 저장 이름·레벨·전문가 문구의 `kid-safety-reviewer` 검토
+- [ ] Google Play 가족 정책의 레벨·보상 요건
 - [x] 기기 화면을 본 뒤의 조정: 글자·버튼·말풍선 축소, 규칙은 설정 화면에서(스위치 값만 기기에 저장), 정방향 항상 ON, 이름은 무작위 + 눌러서 고치기 (ADR-0056)
 - [ ] 이름 자유 입력·새 글자 크기의 kid-safety-reviewer 검토
 - [x] 앱 식별자 `com.juanstudio.wordchainbattle`, 코드 이름공간 `app.wordchain` 유지, 제작자 JuanStudio (ADR-0059)
@@ -331,7 +339,7 @@ cargo run --release -p dict-builder -- all --out ../android/app/src/main/assets/
 ## 9. MVP 범위
 
 1. `wordchain-cli`로 대결 전체 규칙이 터미널에서 동작 (끝남)
-2. `wordchain-ai`: AI 상대 세 난이도, `wordchain-cli simulate`로 난이도 간 승률 80% 이상 확인
+2. `wordchain-ai`: AI 상대 네 난이도(전문가 포함), `wordchain-cli simulate`로 난이도 간 승률 80% 이상 확인
 3. Android 앱(네이티브, arm64-v8a, 최소 API 26): 한 기기에서 AI와 1:1 풍선 대결
 4. 설정 화면(규칙: 역방향·사전 종류 / 어른 구역: 금지어·선택 금지 카테고리·잠긴 기본 프리셋), 난이도 고르기
 5. 가까운 두 기기(BLE) 1:1 대결 — Android 12 이상 기기

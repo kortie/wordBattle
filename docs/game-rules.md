@@ -59,7 +59,7 @@
 | 설정 | 기본값 | 확정 수준 |
 |---|---|---|
 | 공격 성공 목표 `hits_to_win` | 3 | R2 |
-| 제한시간 | **20초(20_000ms) 고정 — 설정 아님** | [확정 ADR-0013]. 설정 필드 없음, 코어 상수 [계약 초안] |
+| 제한시간 | **30초(30_000ms) 고정 — 설정 아님** | [확정 ADR-0061, 20초였던 ADR-0013을 대체]. 설정 필드 없음, 코어 상수 [계약 초안] |
 | 두음법칙 정방향 `dueum_forward` | ON — **앱은 항상 ON(`true`), 설정 화면에 스위치 없음** [확정 ADR-0056, 2026-12-07]. 엔진 계약의 값으로는 `false`도 남는다(CLI·시험용) | [확정 ADR-0003, ADR-0056] |
 | 두음법칙 역방향 `dueum_reverse` | OFF — 앱의 설정 화면에서 켤 수 있다 | [확정 ADR-0003] |
 | 한방단어 허용 `allow_dead_end_words` | **앱은 항상 허용(`true`) — 라운드의 첫 수에서만 막힌다(§7.1). 설정 화면에 스위치 없음** [확정 ADR-0057, 2026-12-07 — ADR-0049의 "항상 금지(`false`)"를 대체]. 엔진 계약의 값으로는 `false`도 남는다(CLI·시험용) | [확정 ADR-0057, ADR-0025] |
@@ -164,12 +164,12 @@
 
 ## 6. 타이머와 재입력 [확정 ADR-0004, ADR-0013]
 
-1. 턴마다 제한시간 **20초**가 주어진다. **고정값이며 설정으로 바꿀 수 없다.** [확정 ADR-0013]
+1. 턴마다 제한시간 **30초**가 주어진다. **고정값이며 설정으로 바꿀 수 없다.** [확정 ADR-0061]
 2. 거절돼도 턴은 넘어가지 않고 다시 입력할 수 있다. 횟수 제한은 없다. [확정 ADR-0004]
 3. 거절돼도 **타이머는 리셋되지 않고** 이미 쓴 시간에서 이어서 흐른다. [확정 ADR-0004]
 4. 시간이 다 되면 그 턴은 실패한다(§8). [확정 ADR-0004, ADR-0008]
 
-아래에서 "제한시간"은 항상 20_000ms를 가리킨다.
+아래에서 "제한시간"은 항상 30_000ms를 가리킨다.
 
 세부 [제안]:
 
@@ -215,7 +215,7 @@
 
 - 턴을 가진 플레이어가 제한시간 안에 수락되는 단어를 내지 못하면 **턴 실패**이고, **상대의 공격이 성공**한다.
 - **턴 실패는 두 가지뿐이다.**
-  1. **시간 초과**: 턴의 누적 시간이 20초에 도달한다.
+  1. **시간 초과**: 턴의 누적 시간이 30초에 도달한다.
   2. **턴 포기**: '모르겠어요' 버튼 = 명령 `GiveUpTurn { player }`. 누르면 **즉시** 턴 실패다.
 - **거절은 실패가 아니다**(몇 번을 거절당해도 시간만 흐른다).
 - 공격이 성공하면 `AttackHit { attacker, defender, hits }`가 나온다. `hits`는 `[P0, P1]`의 공격 성공 횟수다.
@@ -353,6 +353,12 @@
 | '모르겠어요'를 누른 뒤의 확인 창 | **이번 차례를 넘길까요? 넘기면 상대가 공격에 성공해요** | 묻는 동안에도 시간은 흐른다(§6, ADR-0008). 확인한 뒤에만 `GiveUpTurn`을 보낸다 | 사용자 결정 2026-12-04(결과 안내를 더함), **2026-12-07("친구" → "상대" — AI 상대가 기본이라서. AI·BLE 두 방식에 같은 문구, ADR-0048)** |
 | 상대와의 연결이 끊겨 대결이 끝난 결과 화면(BLE 대결) | **연결이 끊겨서 대결이 끝났어요** | 승자 표시·승리 연출 없음(ADR-0027과 같은 방침). 누구 탓인지 말하지 않는다 | 사용자 결정 2026-12-07(ADR-0052) |
 | "그만하기"로 대결이 끝난 결과 화면(`MatchEnded`의 `reason: forfeit`) | **그만하기로 대결이 끝났어요** | 승자 표시·"승리!"·승리 연출 없음. 양쪽 점수는 같은 강조로 보여 준다(추천) | ADR-0027. 문구는 `kid-safety-reviewer` 제안 |
+| 상대가 낸 단어가 한방단어일 때(`word_accepted.dead_end: true`, 내 차례) | **이 글자로 시작하는 단어가 없어요. '모르겠어요'를 눌러도 괜찮아요** (확정 2026-12-09, `kid-safety-reviewer` 권장 반영 — 30초를 헛되이 기다리지 않게) | 판정이 아니라 안내. 비난·놀림 없음. 확정은 `kid-safety-reviewer` 검토 뒤 | ADR-0063 남은 결정 3(승인) |
+| 전문가 카드의 한 줄 설명 | **이을 단어가 없는 단어(한방단어)도 써요** (확정 2026-12-09) | | ADR-0063 |
+| 설정 "처음으로 되돌리기" 안내 | **저장된 이름과 레벨이 지워져요. 새 이름으로 레벨 1부터 시작해요** (확정 2026-12-09) | 확인 창: "레벨과 이름이 처음으로 돌아가요. 되돌릴까요?", 버튼 "네, 되돌릴래요"(보조) / "그만두기"(주) | ADR-0062·0064 |
+| 이름을 고치는 창의 안내 | **진짜 이름은 쓰지 마요. 별명만 써요. 이 기기를 쓰는 다른 사람도 볼 수 있어요** (확정 2026-12-09, `kid-safety-reviewer` 권장 반영) | "새 이름 받기" 버튼을 함께 둔다. 확정은 `kid-safety-reviewer` 검토 뒤 | ADR-0062 |
+| 경험치를 받은 결과 화면(`hits_reached` 종료만) | **경험치 +N** / 레벨이 오르면 **레벨 N이 됐어요!** | 받은 것이 0이면 줄을 숨긴다. 진 쪽을 비교·놀리는 말 없음. 그만하기·끊김·시작 단어 없음 종료에는 보이지 않는다 | ADR-0064 |
+| 설정의 "처음으로 되돌리기" 확인 창 | **레벨과 이름이 처음으로 돌아가요. 되돌릴까요?** (제안) | 어른과 함께 정해요 구역 안. 확정은 `kid-safety-reviewer` 검토 뒤 | ADR-0062·0064 |
 
 - 확인 창의 "친구"는 2026-12-07에 "상대"로 바뀌었다(위 표). `DeadEndOnFirstMove` 문구의 "친구"는 그대로 두었었다(한방단어 항상 금지 — ADR-0049 — 로 앱에서 나오지 않았기 때문). **ADR-0057로 그 문구가 앱에 다시 나온다 — "상대"로 바꾸는 추천안이 확인 대기다(§9의 주).**
 - 확인 창의 버튼 글자("네, 넘길래요" / "더 생각해 볼래요" — 지금 구현의 값)는 사용자 결정에 들어 있지 않다. 화면 설계의 것으로 둔다.
@@ -361,7 +367,7 @@
 
 ## 예시 표
 
-공통 가정: 설정은 따로 적지 않으면 기본값(§2), 제한시간은 20초 고정. 예시 단어는 통합 사전 DB에 명사(일반어)로
+공통 가정: 설정은 따로 적지 않으면 기본값(§2), 제한시간은 30초 고정. 예시 단어는 통합 사전 DB에 명사(일반어)로
 등재돼 있고 금지 카테고리가 아니라고 가정한다. `차꾸꾸`·`차삐삐`는 사전에 없는 말의 예다.
 타격의 "원인: 시간 초과 / 턴 포기" 표기는 `AttackHit`의 `cause: timeout / gave_up`을 가리킨다. [계약 초안]
 `MatchStarted`·`RoundReset`에는 선공(`first_player`)과 허용 첫 글자 목록(`next_chars`)이 함께 실린다. [계약 초안]
@@ -441,27 +447,27 @@ C19·C20의 전제: `력사`는 북한어 명사 뜻으로만 실려 있고 금�
 
 글자 단위 전체 테스트 벡터는 `.claude/skills/hangul-wordchain-rules/reference.md` §2~§5를 따른다.
 
-### 표 D. 20초 고정에서 재입력과 타이머 이어짐 [확정 ADR-0004, ADR-0013]
+### 표 D. 30초 고정에서 재입력과 타이머 이어짐 [확정 ADR-0004, ADR-0061 — ADR-0013의 20초를 대체]
 
-제한시간 20초 고정, 앞 단어 `기차`, P0의 턴이 방금 시작됨(누적 0). 경고 시점은 남은 시간 5초([계약 초안]).
+제한시간 30초 고정, 앞 단어 `기차`, P0의 턴이 방금 시작됨(누적 0). 경고 시점은 남은 시간 5초(ADR-0061 — 그대로).
 D1~D5는 이어지는 한 시나리오이고, D6a·D6b·D6c는 D5 뒤의 서로 다른 갈래다.
 D7~D9는 새로 시작한 턴(누적 0)에서 이어지는 별도 시나리오다.
 
 | # | 상황 | 입력(명령) | 기대 이벤트 | 누적 / 남은 시간 |
 |---|---|---|---|---|
-| D1 | 8초 경과 | `Tick(8_000)` | (없음) | 8초 / 12초 |
-| D2 | 사전에 없는 말 | `SubmitWord(P0, "차꾸꾸")` | `WordRejected(NotInDictionary)` — P0 턴 유지 | 8초 / 12초 (리셋 없음) |
-| D3 | 3초 경과 | `Tick(3_000)` | (없음) | 11초 / 9초 |
-| D4 | 첫 글자가 다른 단어 | `SubmitWord(P0, "사과")` | `WordRejected(WrongStartChar)` — P0 턴 유지 | 11초 / 9초 |
-| D5 | 4초 경과 | `Tick(4_000)` | `TimerWarning(P0, remaining_ms: 5_000)` | 15초 / 5초 |
-| D6a | 올바른 단어 | `SubmitWord(P0, "차표")` | `WordAccepted(P0, 차표, next_chars: [표])` — P1의 턴 | P1: 0초 / 20초 |
-| D6b | 4.999초 경과 뒤 1밀리초 경과 | `Tick(4_999)` → `Tick(1)` | 첫 `Tick`: (없음, 누적 19.999초). 둘째 `Tick`: 시간 초과 → `AttackHit(attacker: P1, defender: P0, hits: [0, 1])` (원인: 시간 초과) → `RoundReset(start_word)` — 선공 P0 | 새 라운드: 0초 / 20초 |
-| D6c | 한 번에 30초 경과 | `Tick(30_000)` | 시간 초과 한 번 → `AttackHit(…, hits: [0, 1])` → `RoundReset(start_word)` — 넘친 시간은 버림 | 새 라운드: 0초 / 20초 |
-| D7 | 19초 경과 | `Tick(19_000)` | `TimerWarning(P0, remaining_ms: 1_000)` — 경고 시점 아래로 처음 내려감 | 19초 / 1초 |
-| D8 | 남은 1초에 거절 3번 | `SubmitWord(P0, "차꾸꾸")` × 3 | `WordRejected(NotInDictionary)` × 3 — 시간을 벌지 못함, `TimerWarning` 다시 없음 | 19초 / 1초 |
-| D9 | 1초 경과 | `Tick(1_000)` | 누적 정확히 20초 → 시간 초과 → `AttackHit(attacker: P1, defender: P0, hits: [0, 1])` (원인: 시간 초과) → `RoundReset(start_word)` | 새 라운드: 0초 / 20초 |
+| D1 | 8초 경과 | `Tick(8_000)` | (없음) | 8초 / 22초 |
+| D2 | 사전에 없는 말 | `SubmitWord(P0, "차꾸꾸")` | `WordRejected(NotInDictionary)` — P0 턴 유지 | 8초 / 22초 (리셋 없음) |
+| D3 | 3초 경과 | `Tick(3_000)` | (없음) | 11초 / 19초 |
+| D4 | 첫 글자가 다른 단어 | `SubmitWord(P0, "사과")` | `WordRejected(WrongStartChar)` — P0 턴 유지 | 11초 / 19초 |
+| D5 | 14초 경과 | `Tick(14_000)` | `TimerWarning(P0, remaining_ms: 5_000)` | 25초 / 5초 |
+| D6a | 올바른 단어 | `SubmitWord(P0, "차표")` | `WordAccepted(P0, 차표, next_chars: [표])` — P1의 턴 | P1: 0초 / 30초 |
+| D6b | 4.999초 경과 뒤 1밀리초 경과 | `Tick(4_999)` → `Tick(1)` | 첫 `Tick`: (없음, 누적 29.999초). 둘째 `Tick`: 시간 초과 → `AttackHit(attacker: P1, defender: P0, hits: [0, 1])` (원인: 시간 초과) → `RoundReset(start_word)` — 선공 P0 | 새 라운드: 0초 / 30초 |
+| D6c | 한 번에 45초 경과 | `Tick(45_000)` | 시간 초과 한 번 → `AttackHit(…, hits: [0, 1])` → `RoundReset(start_word)` — 넘친 시간은 버림 | 새 라운드: 0초 / 30초 |
+| D7 | 29초 경과 | `Tick(29_000)` | `TimerWarning(P0, remaining_ms: 1_000)` — 경고 시점 아래로 처음 내려감 | 29초 / 1초 |
+| D8 | 남은 1초에 거절 3번 | `SubmitWord(P0, "차꾸꾸")` × 3 | `WordRejected(NotInDictionary)` × 3 — 시간을 벌지 못함, `TimerWarning` 다시 없음 | 29초 / 1초 |
+| D9 | 1초 경과 | `Tick(1_000)` | 누적 정확히 30초 → 시간 초과 → `AttackHit(attacker: P1, defender: P0, hits: [0, 1])` (원인: 시간 초과) → `RoundReset(start_word)` | 새 라운드: 0초 / 30초 |
 
-- D2·D4·D8처럼 거절이 반복돼도 한 턴의 총 시간은 20초를 넘지 않는다.
+- D2·D4·D8처럼 거절이 반복돼도 한 턴의 총 시간은 30초를 넘지 않는다.
 - 제한시간은 어떤 설정으로도 바뀌지 않는다: 종류 설정·두음법칙·한방단어 설정을 어떻게 바꿔 시작해도 D1~D9의 시간 값은 같다.
 - D6b·D6c·D9의 `AttackHit`·`RoundReset`은 §8(ADR-0008)에 따른다.
 
@@ -481,7 +487,7 @@ E5~E8·E10: 각각 독립된 상황이며, 입력 단어는 첫 글자 조건을
 | # | 한방단어 설정 | 상황 | 입력 | 기대 이벤트 |
 |---|---|---|---|---|
 | E1 | 허용(기본) | 둘째 수(위 흐름) | `SubmitWord(P0, "알루미늄")` | `WordAccepted(P0, 알루미늄, next_chars: [늄, 윰])` — P1의 턴 |
-| E2 | 허용(기본) | E1 뒤, P1이 잇지 못하고 20초 경과 | `Tick(20_000)` | `AttackHit(attacker: P0, defender: P1, hits: [1, 0])` → `RoundReset(start_word)` |
+| E2 | 허용(기본) | E1 뒤, P1이 잇지 못하고 30초 경과 | `Tick(30_000)` | `AttackHit(attacker: P0, defender: P1, hits: [1, 0])` → `RoundReset(start_word)` |
 | E3 | 금지, **종류 스위치 모두 OFF** | — | `SubmitWord(P0, "알루미늄")` | `WordRejected(DeadEndWord)` — P0 턴 유지, 타이머 이어짐 |
 | E4 | 금지, **종류 스위치 모두 OFF** | E3 뒤 다른 단어 | `SubmitWord(P0, "알밤")` | `WordAccepted(P0, 알밤, next_chars: [밤])` |
 | E5 | 금지, 정방향 ON, **북한어 OFF** | 끝글자 `력`: `력`으로 시작하는 허용 단어는 없지만 `역`으로 시작하는 단어는 있음 | `SubmitWord(…, "능력")` | `WordAccepted` — 두음법칙으로 이을 수 있으므로 한방단어 아님 |
@@ -503,7 +509,7 @@ E3·E4·E6은 표 H의 H8·H9(종류 설정이 이을 단어 수에 반영됨)�
 | # | 상황 | 입력(명령) | 기대 이벤트 |
 |---|---|---|---|
 | F1 | P1의 턴. P1이 거절되는 단어를 3번 냄 | `SubmitWord(P1, …)` × 3 | `WordRejected` × 3 — `AttackHit` 없음, P1 턴 유지 |
-| F2 | F1 뒤 P1의 누적 시간이 20초에 도달 | `Tick(…)` | `AttackHit(attacker: P0, defender: P1, hits: [1, 0])` (원인: 시간 초과) → `RoundReset(start_word)` — 선공 P1 |
+| F2 | F1 뒤 P1의 누적 시간이 30초에 도달 | `Tick(…)` | `AttackHit(attacker: P0, defender: P1, hits: [1, 0])` (원인: 시간 초과) → `RoundReset(start_word)` — 선공 P1 |
 | F3 | `hits = [2, 0]`, P1 시간 초과 | `Tick(…)` | `AttackHit(…, hits: [3, 0])` → `MatchEnded(winner: P0)` — `RoundReset` 없음 |
 | F4 | `hits = [2, 2]`, P0 시간 초과 | `Tick(…)` | `AttackHit(attacker: P1, defender: P0, hits: [2, 3])` → `MatchEnded(winner: P1)` |
 
@@ -511,25 +517,25 @@ E3·E4·E6은 표 H의 H8·H9(종류 설정이 이을 단어 수에 반영됨)�
 
 | # | 상황 | 입력(명령) | 기대 이벤트 |
 |---|---|---|---|
-| F5 | `hits = [0, 0]`, P1의 턴, 5초 지남 | `Tick(5_000)` → `GiveUpTurn(P1)` | `AttackHit(attacker: P0, defender: P1, hits: [1, 0])` (원인: 턴 포기) → `RoundReset(start_word)` — 즉시, 남은 15초는 버림. 선공 P1 |
+| F5 | `hits = [0, 0]`, P1의 턴, 5초 지남 | `Tick(5_000)` → `GiveUpTurn(P1)` | `AttackHit(attacker: P0, defender: P1, hits: [1, 0])` (원인: 턴 포기) → `RoundReset(start_word)` — 즉시, 남은 25초는 버림. 선공 P1 |
 | F6 | P1의 턴, 거절을 2번 당한 뒤 | `SubmitWord(P1, …)` × 2 → `GiveUpTurn(P1)` | `WordRejected` × 2 → `AttackHit(attacker: P0, defender: P1, …)` (원인: 턴 포기) → `RoundReset` |
-| F7 | 한방단어 허용(기본). P0이 `알루미늄`을 냄, P1의 턴 | `GiveUpTurn(P1)` | `AttackHit(attacker: P0, defender: P1, …)` (원인: 턴 포기) → `RoundReset` — 20초를 기다리지 않아도 됨 |
+| F7 | 한방단어 허용(기본). P0이 `알루미늄`을 냄, P1의 턴 | `GiveUpTurn(P1)` | `AttackHit(attacker: P0, defender: P1, …)` (원인: 턴 포기) → `RoundReset` — 30초를 기다리지 않아도 됨 |
 | F8 | `hits = [2, 0]`, P1의 턴 | `GiveUpTurn(P1)` | `AttackHit(…, hits: [3, 0])` (원인: 턴 포기) → `MatchEnded(winner: P0)` — `RoundReset` 없음 |
 | F9 | P1의 턴에 P0이 누름 | `GiveUpTurn(P0)` | `CommandIgnored(P0, not_your_turn)` — 상태 변화 없음, `AttackHit` 없음, P1 턴·타이머 유지 [계약 초안] |
 | F10 | 새 라운드 시작 단어 `사과`, 선공 P1이 바로 누름 | `GiveUpTurn(P1)` | `AttackHit(attacker: P0, defender: P1, …)` (원인: 턴 포기) → `RoundReset` 또는 `MatchEnded` — 시작 단어를 못 이어도 상대 공격 성공 |
-| F11 | 새 라운드 시작 단어 `사과`, 선공 P1이 20초 동안 잇지 못함 | `Tick(20_000)` | `AttackHit(attacker: P0, defender: P1, …)` (원인: 시간 초과) → `RoundReset` 또는 `MatchEnded` |
+| F11 | 새 라운드 시작 단어 `사과`, 선공 P1이 30초 동안 잇지 못함 | `Tick(30_000)` | `AttackHit(attacker: P0, defender: P1, …)` (원인: 시간 초과) → `RoundReset` 또는 `MatchEnded` |
 
 **F-다. 리셋 후 선공** — F12~F16은 이어지는 한 시나리오
 
 | # | 상황 | 입력(명령) | 기대 이벤트 |
 |---|---|---|---|
 | F12 | 대결 시작(첫 선공은 seed로 정해짐. 이 seed에서는 P0) | `StartMatch(설정)` | `MatchStarted(first_player: P0, start_word: 기차)` |
-| F13 | P0이 냄 → P1의 턴, P1이 시간 초과 | `SubmitWord(P0, "차표")` → `Tick(20_000)` | `WordAccepted(…)` → `AttackHit(attacker: P0, defender: P1, hits: [1, 0])` → `RoundReset(start_word: 녹차)` — **선공 P1**(방금 타격을 입은 쪽) |
+| F13 | P0이 냄 → P1의 턴, P1이 시간 초과 | `SubmitWord(P0, "차표")` → `Tick(30_000)` | `WordAccepted(…)` → `AttackHit(attacker: P0, defender: P1, hits: [1, 0])` → `RoundReset(start_word: 녹차)` — **선공 P1**(방금 타격을 입은 쪽) |
 | F14 | 2라운드 첫 턴에 P0(공격에 성공한 쪽)이 제출 | `SubmitWord(P0, "차고")` | `CommandIgnored(P0, not_your_turn)` — 단어 판정 없음, `WordRejected` 아님, 상태 변화 없음(P1의 턴이기 때문) [계약 초안] |
 | F15 | P1이 제출 | `SubmitWord(P1, "차고")` | `WordAccepted(P1, 차고, next_chars: [고])` — P0의 턴 |
 | F16 | P0이 '모르겠어요' | `GiveUpTurn(P0)` | `AttackHit(attacker: P1, defender: P0, hits: [1, 1])` → `RoundReset(start_word)` — **선공 P0**(이번에 타격을 입은 쪽) |
 | F17 | 같은 설정·같은 seed로 다시 시작 | `StartMatch(같은 설정)` | F12와 같은 `first_player`·`start_word` (결정론) |
-| F18 | 같은 쪽이 연달아 타격을 입음: `hits = [1, 0]`, 선공 P1이 또 실패 | `Tick(20_000)` | `AttackHit(…, hits: [2, 0])` → `RoundReset(start_word)` — 선공은 다시 P1 |
+| F18 | 같은 쪽이 연달아 타격을 입음: `hits = [1, 0]`, 선공 P1이 또 실패 | `Tick(30_000)` | `AttackHit(…, hits: [2, 0])` → `RoundReset(start_word)` — 선공은 다시 P1 |
 
 **F-라. 기권과 종료 뒤**
 
@@ -549,7 +555,7 @@ E3·E4·E6은 표 H의 H8·H9(종류 설정이 이을 단어 수에 반영됨)�
 | G1 | 1라운드 시작 | `StartMatch(설정)` | `MatchStarted(first_player: P0, start_word: 기차)` | 기차 |
 | G2 | P0의 턴 | `SubmitWord(P0, "차표")` | `WordAccepted(next_chars: [표])` | 기차, 차표 |
 | G3 | P1의 턴 | `SubmitWord(P1, "표지")` | `WordAccepted(next_chars: [지])` | 기차, 차표, 표지 |
-| G4 | P0이 잇지 못하고 시간 초과 | `Tick(20_000)` | `AttackHit(attacker: P1, defender: P0, hits: [0, 1])` → `RoundReset(start_word: 녹차)` — 선공 P0 | + 녹차 |
+| G4 | P0이 잇지 못하고 시간 초과 | `Tick(30_000)` | `AttackHit(attacker: P1, defender: P0, hits: [0, 1])` → `RoundReset(start_word: 녹차)` — 선공 P0 | + 녹차 |
 | G5 | 2라운드, 1라운드에 쓴 단어 | `SubmitWord(P0, "차표")` | `WordRejected(AlreadyUsed)` | 변화 없음 |
 | G6 | 다른 단어 | `SubmitWord(P0, "차고")` | `WordAccepted(next_chars: [고])` | + 차고 |
 | G7 | P1의 턴 | `SubmitWord(P1, "고기")` | `WordAccepted(next_chars: [기])` | + 고기 |
@@ -704,7 +710,7 @@ J6의 `알루미늄`이 첫 글자 조건(3번)을 통과해야 `AlreadyUsed`(4�
 | J12 | 허용 / 모두 OFF | 첫 수, 사전에 없는 말 | `SubmitWord(P0, "알삐삐")` | `WordRejected(NotInDictionary)` — 앞 사유는 그대로. 여전히 첫 수 |
 | J13 | 허용 | 첫 수, 한방단어이면서 금지 카테고리 | (해당 단어 — 문서에 적지 않음) | `WordRejected(BannedCategory, word: null)` — 9번이 11번보다 먼저 |
 | J14 | 허용 / 모두 OFF | 첫 수 상태에서 턴이 아닌 P1이 제출 | `SubmitWord(P1, "알루미늄")` | `CommandIgnored(P1, not_your_turn)` — 판정 없음 |
-| J15 | 허용 / 모두 OFF | 첫 수에서 거절만 당하다 20초가 됨 | `SubmitWord(P0, "알루미늄")` × 3 → `Tick(20_000)` | `WordRejected(DeadEndOnFirstMove)` × 3 → `AttackHit(attacker: P1, defender: P0, …)` (원인: 시간 초과) → `RoundReset` 또는 `MatchEnded` |
+| J15 | 허용 / 모두 OFF | 첫 수에서 거절만 당하다 30초가 됨 | `SubmitWord(P0, "알루미늄")` × 3 → `Tick(30_000)` | `WordRejected(DeadEndOnFirstMove)` × 3 → `AttackHit(attacker: P1, defender: P0, …)` (원인: 시간 초과) → `RoundReset` 또는 `MatchEnded` |
 | J16 | 허용 | 이을 단어가 1개뿐이고 그 단어가 이미 쓰인 단어를 첫 수로 냄(픽스처) | (해당 단어) | `WordAccepted` — 이미 쓴 단어는 빼지 않으므로 한방단어가 아니다 |
 | J17 | (무관) | 초급 단어 `s`의 이을 단어가 전부 한방단어(작은 픽스처) | — | `s`는 시작 단어로 나오지 않는다(§8.3) |
 | J18 | (무관) | 같은 설정·같은 seed로 대결을 두 번 | 같은 명령 순서 | 두 대결의 시작 단어 순서가 같다(§8.3의 새 조건에서도 결정론 유지) |
@@ -743,7 +749,7 @@ J6의 `알루미늄`이 첫 글자 조건(3번)을 통과해야 `AlreadyUsed`(4�
 | K3 | 모두 OFF | K2 뒤 8초가 지나고 다시 냄 | `Tick(8_000)` → `SubmitWord(P0, "알루미늄")` | `WordRejected(DeadEndWord)` — 누적 8초 그대로, P0 턴 유지 | J2에 대응 |
 | K4 | 모두 OFF | K3 뒤 다른 단어 | `SubmitWord(P0, "알밤")` | `WordAccepted(P0, 알밤, next_chars: [밤])` | E4, J3 |
 | K5 | 모두 OFF | 시작 단어 `참새`, P0이 `새알`(수락). P1의 둘째 수 | `SubmitWord(P1, "알루미늄")` | `WordRejected(DeadEndWord)` — 둘째 수에서도 낼 수 없다 | E3, J10 (허용 설정의 J4와 다르다) |
-| K6 | 모두 OFF | 첫 수에서 한방단어만 내다 20초가 됨 | `SubmitWord(P0, "알루미늄")` × 3 → `Tick(20_000)` | `WordRejected(DeadEndWord)` × 3 → `AttackHit(attacker: P1, defender: P0, …)` (원인: 시간 초과) → `RoundReset` 또는 `MatchEnded` | J15에 대응 |
+| K6 | 모두 OFF | 첫 수에서 한방단어만 내다 30초가 됨 | `SubmitWord(P0, "알루미늄")` × 3 → `Tick(30_000)` | `WordRejected(DeadEndWord)` × 3 → `AttackHit(attacker: P1, defender: P0, …)` (원인: 시간 초과) → `RoundReset` 또는 `MatchEnded` | J15에 대응 |
 | K7 | 정방향 ON, 북한어 OFF | 끝글자 `력` | `SubmitWord(…, "능력")` | `WordAccepted` — 두음법칙으로 이을 수 있다 | E5 |
 | K8 | 정방향 OFF, 북한어 OFF | 같은 단어 | `SubmitWord(…, "능력")` | `WordRejected(DeadEndWord)` | E6 |
 | K9 | (무관) | 이을 단어가 1개뿐이고 이미 쓰임 | 그 끝글자의 단어 | `WordAccepted` — 이미 쓴 단어는 빼지 않는다 | E7 |
@@ -756,33 +762,33 @@ J6의 `알루미늄`이 첫 글자 조건(3번)을 통과해야 `AlreadyUsed`(4�
 
 - 대결 설정의 `ai_players`에 적힌 자리는 AI가 둔다. AI는 **사람과 같은 명령**(`SubmitWord`, `GiveUpTurn`)으로 두고 같은 판정을 받는다. 판정 순서·사유·타이머 규칙은 바뀌지 않는다.
 - **AI의 수는 `Tick`에서 나온다.** AI 차례가 시작될 때 AI가 "생각하는 시간"과 할 일(단어 또는 포기)을 정하고, 그 차례의 누적 시간이 생각하는 시간에 닿는 `Tick`에서 수가 나온다. 그 `Tick`의 남은 시간은 버린다.
-- AI는 시간 초과로 지지 않는다(생각하는 시간은 늘 15초 미만). 못 이으면 **포기**한다 — 이벤트는 사람의 '모르겠어요'와 같다(`AttackHit`, 원인: 턴 포기).
+- AI는 시간 초과로 지지 않는다(생각하는 시간은 늘 15초 미만 — 제한시간 30초에서도 값 그대로, ADR-0061). 못 이으면 **포기**한다 — 이벤트는 사람의 '모르겠어요'와 같다(`AttackHit`, 원인: 턴 포기).
 - AI 자리로 바깥에서 온 `SubmitWord`·`GiveUpTurn`·`Forfeit`은 상태를 바꾸지 않고 `CommandIgnored(ai_controlled)`다.
 - 라운드 리셋 뒤의 선공 규칙은 그대로다(방금 타격을 입은 쪽 — AI가 타격을 입었으면 AI가 선공).
-- **AI가 내는 단어**는 아래를 모두 만족한다(난이도는 1번의 등급 범위만 바꾼다):
-  1. 한국어기초사전의 등급어(쉬움: 초급 / 보통: 초급·중급 / 어려움: 초급·중급·고급)
+- **AI가 내는 단어**는 아래를 모두 만족한다(난이도는 1번의 등급 범위만 바꾼다. **전문가는 6번을 아래 단서대로 완화한다** — ADR-0063):
+  1. 한국어기초사전의 등급어(쉬움: 초급 / 보통: 초급·중급 / 어려움·전문가: 초급·중급·고급)
   2. 일반 명사 뜻이 있는 표준·기초의 일반어(인명, 방언·북한어·옛말·우리말샘 전용으로만 실린 표기는 종류 설정과 무관하게 내지 않는다)
   3. 이번 대결의 허용 단어(안전 프리셋 + 추가 금지 카테고리), 금지어 아님
   4. 허용 목록·원어 구분 규칙으로 풀린 단어가 아님(시작 단어와 같은 기준 — §8.3)
   5. 이번 대결에서 쓰이지 않음, 첫 글자가 허용 첫 글자
-  6. 한방단어가 아니고, 한방단어가 아닌 이을 단어를 1개 이상 남김
+  6. 한방단어가 아니고, 한방단어가 아닌 이을 단어를 1개 이상 남김. **단, 전문가(`"expert"`)는 라운드의 첫 수가 아닌 차례에 한해, 조절값 `dead_end_permille`(초기 400 = 40%)의 확률로 1~5번을 만족하는 한방단어를 고를 수 있다**(후보 여럿이면 무작위). 첫 수에는 고르지 않는다(내면 `DeadEndOnFirstMove`로 거절된다). 쉬움·보통·어려움은 6번 그대로. 사람의 규칙은 모든 난이도에서 같다(ADR-0057) [확정 ADR-0063]
 - AI는 거절될 단어를 일부러 내지 않는다. AI의 "실수"는 포기뿐이다.
 - 난이도별 조절값(포기할 확률, 고르는 방식, 생각하는 시간 등)은 `docs/architecture.md` §12.11.3의 표 하나에 있다. 규칙이 아니라 조절값이다.
 
 #### 표 L. AI 상대
 
-공통: 그 밖은 기본값. `ai_players: [P1, 보통]`. 한방단어 설정은 작성 때 "금지"였고 **ADR-0057로 앱 설정은 "허용"이다 — 아래 행의 기대 이벤트는 두 설정에서 같다**(AI는 어느 설정에서도 한방단어를 내지 않는다 — 조건 6. 사람이 둘째 수부터 낸 한방단어를 받은 AI는 L10과 같이 포기한다). 생각하는 시간과 AI가 고르는 단어는 seed로 정해진다 — 아래 행은 "생각하는 시간이 3,000ms, 고른 단어가 `표지`로 정해진 경우"의 픽스처다(시험은 AI의 조절값을 고정해 만든다).
+공통: 그 밖은 기본값. `ai_players: [P1, 보통]`. 한방단어 설정은 작성 때 "금지"였고 **ADR-0057로 앱 설정은 "허용"이다 — 아래 행의 기대 이벤트는 두 설정에서 같다**(쉬움·보통·어려움 AI는 어느 설정에서도 한방단어를 내지 않는다 — 조건 6. 전문가만 둘째 수부터 낼 수 있다: 표 Q. 사람이 둘째 수부터 낸 한방단어를 받은 AI는 L10과 같이 포기한다). 생각하는 시간과 AI가 고르는 단어는 seed로 정해진다 — 아래 행은 "생각하는 시간이 3,000ms, 고른 단어가 `표지`로 정해진 경우"의 픽스처다(시험은 AI의 조절값을 고정해 만든다).
 
 | # | 상황 | 입력(명령) | 기대 이벤트 |
 |---|---|---|---|
 | L1 | 대결 시작 | `StartMatch(설정 + ai_players)` | `MatchStarted(first_player: P0, start_word: 기차)` — 이벤트 모양은 AI가 없을 때와 같다 |
 | L2 | P0(사람)의 턴 | `SubmitWord(P0, "차표")` | `WordAccepted(P0, 차표, next_chars: [표])` — P1(AI)의 턴. 이때 AI가 생각하는 시간과 할 일을 정한다(이벤트 없음) |
 | L3 | AI의 턴, 2.9초 경과 | `Tick(2_900)` | (없음) — 누적 2.9초 |
-| L4 | 0.25초 더 경과 | `Tick(250)` | `WordAccepted(P1, 표지, next_chars: [지])` — 누적 3초에 낸 것으로 처리, 남은 150ms는 버림. P0의 턴: 0초 / 20초 |
+| L4 | 0.25초 더 경과 | `Tick(250)` | `WordAccepted(P1, 표지, next_chars: [지])` — 누적 3초에 낸 것으로 처리, 남은 150ms는 버림. P0의 턴: 0초 / 30초 |
 | L5 | (L2 뒤) `Tick`을 보내지 않음 | — | 아무 일도 없다 — AI의 시간도 `Tick`으로만 흐른다(연출 중에는 AI가 생각하지 않는다) |
 | L6 | (L2 뒤) AI 자리로 바깥에서 제출 | `SubmitWord(P1, "표지")` | `CommandIgnored(P1, ai_controlled)` — 상태 변화 없음 |
 | L7 | (L2 뒤) AI의 턴에 사람이 제출 | `SubmitWord(P0, "표지")` | `CommandIgnored(P0, not_your_turn)` — 지금 규칙 그대로 |
-| L8 | (L2 뒤) 한 번에 30초 경과(CLI·시험) | `Tick(30_000)` | `WordAccepted(P1, 표지, …)` 하나뿐 — 3초에 내고 나머지는 버린다. P0의 턴에 시간 초과가 생기지 않는다 |
+| L8 | (L2 뒤) 한 번에 45초 경과(CLI·시험) | `Tick(45_000)` | `WordAccepted(P1, 표지, …)` 하나뿐 — 3초에 내고 나머지는 버린다. P0의 턴에 시간 초과가 생기지 않는다 |
 | L9 | AI가 이번 차례에 포기하기로 정해진 경우 | `Tick(3_000)` | `AttackHit(attacker: P0, defender: P1, hits: [1, 0])` (원인: 턴 포기) → `RoundReset(start_word, first_player: P1)` — AI가 선공 |
 | L10 | 허용 첫 글자로 시작하는 등급어가 하나도 없음(픽스처) | `Tick(생각하는 시간)` | L9와 같은 이벤트 — 낼 단어가 없으면 포기 |
 | L11 | 허용 첫 글자로 시작하는 단어가 방언으로만 실린 명사뿐(방언 ON, 픽스처) | `Tick(생각하는 시간)` | L9와 같은 이벤트 — 사람은 낼 수 있는 단어지만 AI는 내지 않는다 |
@@ -809,6 +815,29 @@ J6의 `알루미늄`이 첫 글자 조건(3번)을 통과해야 `AlreadyUsed`(4�
 | M3 | 어려움 대 쉬움 | 두 목록 각각에서 어려움의 승수 ≥ 825 |
 | M4 | 모든 짝 | `no_start_word` 종료 0, 수 상한에 닿은 대결 0, AI의 단어가 거절된 횟수 0 |
 | M5 | 같은 인자로 두 번 실행 | 출력이 같다 |
+| M6 | 전문가 대 어려움 [ADR-0063] | 두 목록 각각에서 전문가의 승수 ≥ 825. 전문가의 단어가 `DeadEndOnFirstMove`로 거절된 횟수 0 |
+| M7 | 전문가 대 보통, 전문가 대 쉬움 [ADR-0063] | **참고 값**(출력하고 기록. 825 미만이면 원인을 살핀다 — 실패로 보지 않는다) |
+
+M1~M3의 승수는 표의 세 열이 바뀌지 않는 한 그대로여야 한다(회귀). 이제 한방단어 설정이 결과에 영향을 준다(전문가). 도구: `wordchain-cli simulate --pair expert:hard …`, 출력에 "한방단어로 낸 수 / 그로 인한 타격 수".
+
+#### 표 Q. 전문가 AI [확정 ADR-0063]
+
+공통: 앱 설정(한방단어 허용 — 첫 수만 금지). 픽스처: 종류 스위치 모두 OFF, 금속 막기 끔, `알루미늄`이 등급어이고 한방단어인 사전. `ai_players: [P1, 전문가]`. "한방단어를 고르기로 정해진 경우"는 조절값을 고정해 만든다.
+
+| # | 상황 | 입력(명령) | 기대 이벤트 |
+|---|---|---|---|
+| Q1 | 새 라운드, AI가 선공(첫 수). `새`로 시작하는 후보에 한방단어가 있음 | `Tick(생각하는 시간)` | `WordAccepted(P1, 한방단어가 아닌 단어)` 또는 포기 — **첫 수에는 한방단어를 내지 않는다** |
+| Q2 | 시작 단어 `참새`, P0이 `새알`(수락). AI의 차례(둘째 수), 한방단어를 고르기로 정해진 경우 | `Tick(생각하는 시간)` | `WordAccepted(P1, 알루미늄, next_chars: [늄, 윰], dead_end: true)` |
+| Q3 | Q2 뒤 P0이 잇지 못함 | `GiveUpTurn(P0)` 또는 `Tick(30_000)` | `AttackHit(attacker: P1, defender: P0, …)` → `RoundReset(first_player: P0)` |
+| Q4 | Q2와 같은 상황, 한방단어를 고르지 않기로 정해진 경우 | `Tick(생각하는 시간)` | `WordAccepted(P1, 한방단어가 아닌 단어)` — 어려움과 같은 조건 |
+| Q5 | Q2와 같은 상황, 난이도가 어려움 | `Tick(생각하는 시간)` | `알루미늄`을 내지 않는다(표 L12 그대로) |
+| Q6 | 전문가 상대, 사람이 첫 수로 한방단어 | `SubmitWord(P0, "알루미늄")` | `WordRejected(DeadEndOnFirstMove)` — 난이도와 무관(표 J1) |
+| Q7 | 전문가 상대, 사람이 둘째 수로 한방단어 | `SubmitWord(P0, "알루미늄")` | `WordAccepted(P0, 알루미늄, …, dead_end: true)` → AI는 다음 `Tick`에서 포기(표 L10) |
+| Q8 | 금속 막기 켜짐(앱 기본값) | Q2와 같음 | AI는 `알루미늄`을 내지 않는다(허용 단어가 아니다 — 3번 조건) |
+| Q9 | 한방단어 후보가 인명·방언 전용·허용 목록으로 풀린 단어뿐(픽스처) | `Tick(생각하는 시간)` | 한방단어를 내지 않는다 — 안전 조건은 그대로 |
+| Q10 | 같은 seed·설정·명령 순서로 두 번 | — | 전문가의 단어·시점까지 같은 이벤트 |
+
+`word_accepted.dead_end`는 이미 계산한 값의 표시이며 판정이 아니다. 수락된 단어의 끝글자 뒤로 이을 허용 단어가 없으면 `true`(ADR-0063 남은 결정 3). 화면은 "이 글자로 시작하는 낱말이 없어요. '모르겠어요'를 눌러요"를 보인다(문구는 `kid-safety-reviewer` 검토 뒤 확정 — §9.1).
 
 ### 12.4 가까운 기기(BLE) 대결 [제안 ADR-0052]
 
@@ -834,6 +863,23 @@ J6의 `알루미늄`이 첫 글자 조건(3번)을 통과해야 `AlreadyUsed`(4�
 | N8 | P1의 턴, 남은 0.1초 | 상대 기기의 단어가 시간 초과 뒤에 도착 | 먼저 `Tick` → `AttackHit(attacker: P0, defender: P1, …)` → `RoundReset(first_player: P1)`. 늦은 단어는 **버린다**(새 판의 첫 수로 판정하지 않는다) |
 | N9 | 대결 중 | 상대 기기가 자리 0인 척하는 행동을 보냄 | 호스트가 보낸 참가자로 자리를 정하므로 `player`는 늘 1이다 |
 | N10 | 결과 화면 | 두 사람 모두 "한 번 더!" | `StartMatch(같은 설정, 새 seed)` → `MatchStarted(…)` |
+
+#### 12.4.1 방 번호로 들어가기 [승인 ADR-0065 — 2026-12-09. 아래 문구는 `kid-safety-reviewer` 검토 전 **제안**]
+
+합류 단계(대결 전)의 일이다. **판정 규칙은 그대로**이고 엔진에 들어가는 명령·이벤트가 늘지 않는다. 예시 표 J1~J8(합류 단계)은 ADR-0065의 "예시"가 기준이다.
+
+| 화면 | 문구(제안) |
+|---|---|
+| 친구 쪽 보조 버튼 | 번호로 들어가기 |
+| 방장 대기 | 친구가 부딪히기 어려우면 이 번호를 넣어요. 같이 할 친구에게만 보여 줘요 |
+| 번호 바뀜(방장) | 번호가 바뀌었어요. 친구에게 새 번호를 보여 줘요 |
+| 번호 입력(친구) | 친구 화면의 번호를 넣어요 |
+| 확인 숫자 기다림(친구) | 친구 화면에 이 숫자가 보이면 친구가 '들어와요'를 눌러요 |
+| 방장 승인 | 친구가 번호로 들어오려고 해요. 숫자가 같을 때만 '들어와요'를 눌러요. 모르는 친구면 '들어오지 마요'를 눌러요 (버튼: 들어와요 / 들어오지 마요 — kid-safety 권장 반영, 2026-12-09) |
+| 실패(1단계, 한 문구) | 번호로 방을 찾지 못했어요. 친구 화면의 번호를 다시 보고 넣어 봐요 (버튼: 다시 넣기 / 부딪히기로 하기) |
+| 연속 3번 실패(30초 쉬기) | 잠깐 쉬었다가 다시 해 봐요 |
+| 방 닫힘(5분) | 친구가 오지 않아서 방을 닫았어요 (버튼: 다시 방 만들기 / 처음으로) |
+| 사유별 문구(라이브러리가 사유 값을 줄 때, 1단계 아님) | 방장이 거절·20초 지남: 친구가 아직 들어오라고 하지 않았어요. 친구와 같이 다시 해 봐요 / 방이 참: 그 방은 벌써 친구가 들어왔어요 |
 
 ### 12.5 문구 (확인 창의 "상대"와 끊김 종료 문구는 2026-12-07 사용자 결정으로 확정 — §9.1에 옮겼다. 그 밖의 줄은 제안이며 `kid-safety-reviewer` 검토 전)
 
@@ -900,7 +946,7 @@ J6의 `알루미늄`이 첫 글자 조건(3번)을 통과해야 `AlreadyUsed`(4�
 | O4 | 모두 OFF | 시작 단어 `참새`, P0이 `새알`(수락). P1의 둘째 수 | `SubmitWord(P1, "알루미늄")` | `WordAccepted(P1, 알루미늄, next_chars: [늄, 윰])` — **둘째 수부터는 낼 수 있다** | J4 (금지 설정의 K5와 다르다) |
 | O5 | 모두 OFF | O4 뒤 P0이 잇지 못함 | `GiveUpTurn(P0)` | `AttackHit(attacker: P1, defender: P0, hits: [0, 1])` → `RoundReset(start_word, first_player: P0)` | J5 |
 | O6 | 모두 OFF | 리셋 뒤 새 라운드의 첫 수(쓰이지 않은 한방단어) | `SubmitWord(선공, 한방단어)` | `WordRejected(DeadEndOnFirstMove)` — 라운드마다 다시 적용 | J7 |
-| O7 | 모두 OFF | 첫 수에서 한방단어만 내다 20초가 됨 | `SubmitWord(P0, "알루미늄")` × 3 → `Tick(20_000)` | `WordRejected(DeadEndOnFirstMove)` × 3 → `AttackHit(attacker: P1, defender: P0, …)` (원인: 시간 초과) → `RoundReset` 또는 `MatchEnded` | J15 |
+| O7 | 모두 OFF | 첫 수에서 한방단어만 내다 30초가 됨 | `SubmitWord(P0, "알루미늄")` × 3 → `Tick(30_000)` | `WordRejected(DeadEndOnFirstMove)` × 3 → `AttackHit(attacker: P1, defender: P0, …)` (원인: 시간 초과) → `RoundReset` 또는 `MatchEnded` | J15 |
 | O8 | 기본(모두 ON) | 시작 단어 `새알`, 첫 수 | `SubmitWord(P0, "알루미늄")` | `WordAccepted(next_chars: [늄, 윰])` — 이 설정에서는 한방단어가 아니다 | J11 |
 | O9 | (무관) | 첫 수, 한방단어이면서 금지 카테고리 | (해당 단어 — 문서에 적지 않음) | `WordRejected(BannedCategory, word: null)` — 9번이 11번보다 먼저 | J13 |
 | O10 | 모두 OFF | `ai_players: [P1]`. 사람이 둘째 수 이후에 한방단어를 냄(수락). AI의 차례 | `Tick(생각하는 시간)` | `AttackHit(attacker: P0, defender: P1, …)` (원인: 턴 포기) → `RoundReset(first_player: P1)` 또는 `MatchEnded` — AI는 낼 단어가 없어 포기한다 | L10 |
@@ -931,3 +977,36 @@ J6의 `알루미늄`이 첫 글자 조건(3번)을 통과해야 `AlreadyUsed`(4�
 | P6 | 켜짐 | 대결 시작·라운드 리셋 | — | 시작 단어에 `metal` 비트가 붙은 단어가 나오지 않는다 |
 | P7 | 켜짐 | AI의 차례 | `Tick(생각하는 시간)` | AI가 낸 단어에 `metal` 비트가 없다 |
 | P8 | 켜짐 | 사전 DB에 `metal` 정의가 없음(옛 DB) | `StartMatch(banned_categories: ["metal"])` | 오류 `invalid_config`, 상태 불변 |
+
+## 13. 경험치와 레벨 [확정 ADR-0064 — 사용자 결정 2026-12-09]
+
+엔진(`GameState`·`MatchDriver`)은 경험치를 모른다. 대결이 끝난 뒤 앱이 `wc_progress_apply`(상태 없는 순수 함수, 새 크레이트 `wordchain-progress`)로 계산한다. 수치는 근거 자료 없는 **초기값**이며 써 본 뒤 표의 값만 고친다(ABI 그대로).
+
+- **받는 조건**: `hits_reached`(풍선 셋이 터져서 끝남)로 끝났을 때만. `forfeit`·`disconnected`·`no_start_word`는 두 쪽 모두 0이고 화면에 경험치 줄이 없다.
+- **경험치 = 낱말 점수 + 승리 점수.** 낱말 점수 = 내가 낸 단어 가운데 수락된 수 × 2, 최대 20(10개까지). 패배는 낱말 점수만, **잃는 경험치는 없다.**
+- 승리 점수: 쉬움 10 / 보통 20 / 어려움 35 / 전문가 50 / 가까운 친구(BLE) 20. BLE 대결은 두 기기가 저마다 자기 것을 계산한다.
+- **레벨**: 1에서 시작, 99가 끝, 내려가지 않는다. 레벨 `n` → `n+1`에 필요한 양 `need(n) = min(40 + 20 × (n − 1), 400)`(정수). 누적은 0 이상 1,000,000 이하로 자른다.
+- 레벨 경계: 누적 39 → 1, 40 → 2, 99 → 2, 100 → 3, 3,779 → 18, 3,780 → 19, 35,780 → 99.
+- 두지 않는 것: 날마다 받는 보상, 연속 보너스, 순위표, 다른 사람의 레벨 보기, 레벨로 열리는 기능, 경험치 잃기, 결제로 얻기, BLE로 레벨 보내기.
+
+#### 표 R. 경험치와 레벨
+
+`apply_result(누적, 결과)`의 기대값. 낱말 = 내가 낸 단어 가운데 수락된 수.
+
+| # | 누적 | 상대 | 종료 | 승패 | 낱말 | 받는 경험치 | 뒤의 누적 | 뒤의 레벨 (막대) | 레벨업 |
+|---|---|---|---|---|---|---|---|---|---|
+| R1 | 0 | AI 쉬움 | `hits_reached` | 승 | 5 | 10 + 10 = 20 | 20 | 1 (20 / 40) | 아니오 |
+| R2 | 20 | AI 쉬움 | `hits_reached` | 승 | 5 | 20 | 40 | 2 (0 / 60) | 예 |
+| R3 | 120 | AI 어려움 | `hits_reached` | 승 | 6 | 35 + 12 = 47 | 167 | 3 (67 / 80) | 아니오 |
+| R4 | 170 | AI 쉬움 | `hits_reached` | 승 | 4 | 10 + 8 = 18 | 188 | 4 (8 / 100) | 예 |
+| R5 | 100 | AI 보통 | `hits_reached` | 패 | 6 | 0 + 12 = 12 | 112 | 3 (12 / 80) | 아니오 |
+| R6 | 100 | AI 어려움 | `hits_reached` | 패 | 0 | 0 | 100 | 3 (0 / 80) | 아니오 — 화면에 경험치 줄 없음 |
+| R7 | 100 | AI 전문가 | `hits_reached` | 승 | 14 | 50 + 20 = 70 (낱말은 10개까지) | 170 | 3 (70 / 80) | 아니오 |
+| R8 | 100 | AI 보통 | `forfeit` | — | 8 | 0 | 100 | 3 (0 / 80) | 아니오 — 그만하기는 0 |
+| R9 | 100 | 가까운 친구 | `disconnected` | — | 8 | 0 | 100 | 3 (0 / 80) | 아니오 — 끊김은 0 |
+| R10 | 100 | 가까운 친구 | `hits_reached` | 승 | 3 | 20 + 6 = 26 | 126 | 3 (26 / 80) | 아니오 |
+| R11 | 100 | 가까운 친구 | `hits_reached` | 패 | 3 | 6 | 106 | 3 (6 / 80) | 아니오 |
+| R12 | 100 | AI 쉬움 | `no_start_word` | — | 0 | 0 | 100 | 3 (0 / 80) | 아니오 |
+| R13 | 35,760 | AI 어려움 | `hits_reached` | 승 | 5 | 45 | 35,805 | 99 (최고 레벨) | 예 |
+| R14 | 999,990 | AI 전문가 | `hits_reached` | 승 | 10 | 10 (계산은 70, 상한까지 남은 만큼만 — 응답의 `gained`는 실제로 더해진 값) | 1,000,000 | 99 (최고 레벨) | 아니오 — 상한에서 멈춤 |
+| R15 | 5,000,000(손으로 고친 값) | — (`result: null`) | — | — | — | 0 | 1,000,000 | 99 (최고 레벨) | 아니오 — 오류가 아니라 자른다 |

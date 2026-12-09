@@ -75,16 +75,16 @@ fn j1_j2_j3_dead_end_first_move_is_rejected_until_another_word_is_accepted() {
     let before = g.state.clone();
     assert_eq!(g.submit(P0, "알루미늄"), first_move_rejected(P0));
     assert_eq!(g.state, before, "거절은 상태를 바꾸지 않는다");
-    assert_eq!((g.current(), g.timer().remaining_ms), (P0, 20_000));
+    assert_eq!((g.current(), g.timer().remaining_ms), (P0, 30_000));
     // J2 — 8초 뒤에도 여전히 첫 수. 누적 8초 그대로
     assert_eq!(g.tick(8_000), vec![]);
     assert_eq!(g.submit(P0, "알루미늄"), first_move_rejected(P0));
-    assert_eq!((g.current(), g.timer().remaining_ms), (P0, 12_000));
+    assert_eq!((g.current(), g.timer().remaining_ms), (P0, 22_000));
     // J3 — 다른 단어는 수락. 첫 수 상태가 끝난다
     assert_eq!(g.submit(P0, "알밤"), accepted(P0, "알밤", &['밤']));
-    assert_eq!((g.current(), g.timer().remaining_ms), (P1, 20_000));
+    assert_eq!((g.current(), g.timer().remaining_ms), (P1, 30_000));
     // 첫 수 상태가 끝났으므로 P1은 한방단어를 낼 수 있다.
-    assert_eq!(g.submit(P1, "밤톨"), accepted(P1, "밤톨", &['톨']));
+    assert_eq!(g.submit(P1, "밤톨"), accepted_dead_end(P1, "밤톨", &['톨']));
 }
 
 /// J4까지 진행: 시작 단어 `참새`, P0 `새알`, P1 `알루미늄`.
@@ -94,7 +94,7 @@ fn after_j4() -> Game {
     // J4 — 둘째 수부터는 한방단어 허용
     assert_eq!(
         g.submit(P1, "알루미늄"),
-        accepted(P1, "알루미늄", &['늄', '윰'])
+        accepted_dead_end(P1, "알루미늄", &['늄', '윰'])
     );
     g
 }
@@ -141,7 +141,7 @@ fn j7_j8_rule_applies_again_after_round_reset() {
     assert_eq!(g.current(), P1);
     // J8 — P1이 `알밤`을 낸 뒤 P0의 둘째 수는 한방단어여도 된다
     assert_eq!(g.submit(P1, "알밤"), accepted(P1, "알밤", &['밤']));
-    assert_eq!(g.submit(P0, "밤톨"), accepted(P0, "밤톨", &['톨']));
+    assert_eq!(g.submit(P0, "밤톨"), accepted_dead_end(P0, "밤톨", &['톨']));
 }
 
 #[test]
@@ -218,7 +218,7 @@ fn j15_only_rejections_until_timeout_is_a_hit() {
     for _ in 0..3 {
         assert_eq!(g.submit(P0, "알루미늄"), first_move_rejected(P0));
     }
-    let events = g.tick(20_000);
+    let events = g.tick(30_000);
     let (first, _, round) =
         expect_hit_then_reset(&events, &attack(P1, P0, [0, 1], HitCause::Timeout));
     assert_eq!((first, round), (P0, 2));
@@ -466,7 +466,7 @@ fn first_move_state_is_rearmed_by_a_new_start_match() {
 #[test]
 fn tick_and_warning_do_not_end_the_first_move_state() {
     let mut g = after_start(&kinds_off(true));
-    assert_eq!(g.tick(10_000), vec![]);
+    assert_eq!(g.tick(20_000), vec![]);
     assert!(matches!(
         g.tick(5_000).as_slice(),
         [Event::TimerWarning { .. }]
@@ -557,7 +557,7 @@ fn lookup_failure_during_round_reset_leaves_state_and_rng_untouched() {
         g.dict.fail_words_starting_with(true);
         for command in [
             Command::GiveUpTurn { player },
-            Command::Tick { elapsed_ms: 17_000 },
+            Command::Tick { elapsed_ms: 27_000 },
         ] {
             assert!(matches!(
                 g.state.apply(&g.dict, command),

@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun App(vm: AppViewModel) {
     val state by vm.state.collectAsState()
+    val progress by vm.progress.collectAsState()
     val session = vm.session
     // BLE 대결을 보일지는 NearbyAvailability 한 곳에서만 정한다(ADR-0053 §3). nearby/의 클래스는 여기서 만들지 않는다.
     val context = LocalContext.current
@@ -110,6 +111,7 @@ private fun App(vm: AppViewModel) {
             onSettings = { vm.go(Screen.Settings) },
             onAbout = { vm.go(Screen.About) },
             onRetry = vm::retryEngine,
+            level = progress.current,
         )
         Screen.Setup -> {
             BackHandler { vm.go(Screen.Title) }
@@ -118,6 +120,7 @@ private fun App(vm: AppViewModel) {
                 notice = state.setupNotice,
                 onLevel = vm::setLevel,
                 onRename = vm::rename,
+                onNewName = vm::newName,
                 onStart = vm::startBattle,
                 onBack = { vm.go(Screen.Title) },
             )
@@ -127,6 +130,7 @@ private fun App(vm: AppViewModel) {
             SettingsScreen(
                 rules = state.settings.rules,
                 onChange = vm::updateRules,
+                onResetProfile = vm::resetProfile,
                 onBack = { vm.go(Screen.Title) },
             )
         }
@@ -165,6 +169,9 @@ private fun App(vm: AppViewModel) {
                 level = session.lastSettings?.level ?: state.settings.level,
                 onAgain = vm::startBattle,
                 onHome = vm::goHome,
+                // 이 대결의 기록만(대결 화면에는 레벨을 보이지 않는다 — R1).
+                xp = progress.lastMatch?.takeIf { it.key === session },
+                onCelebrated = { vm.celebrationShown(session) },
             )
         }
         Screen.Splash -> SplashScreen()
@@ -193,6 +200,8 @@ private fun App(vm: AppViewModel) {
                 level = state.settings.level,
                 onHome = vm::goHome,
                 onUseAi = vm::nearbyToAi,
+                xpFor = { turn -> progress.lastMatch?.takeIf { it.key == vm.nearbyMatchKey(current, turn) } },
+                onCelebrated = { turn -> vm.celebrationShown(vm.nearbyMatchKey(current, turn)) },
             )
         }
         Screen.EngineNotReady -> {

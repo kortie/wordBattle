@@ -36,7 +36,7 @@ fn hits_to_win_one_ends_on_first_failure() {
     let mut hits = [0u8; 2];
     hits[p.opponent().index()] = 1;
     assert_eq!(
-        g.tick(20_000),
+        g.tick(30_000),
         vec![
             attack(p.opponent(), p, hits, HitCause::Timeout),
             Event::MatchEnded {
@@ -199,7 +199,7 @@ fn timer_and_turn_failure_do_not_touch_the_dictionary() {
         [Event::AttackHit { .. }, Event::RoundReset { .. }]
     ));
     assert!(matches!(
-        g.tick(20_000).as_slice(),
+        g.tick(30_000).as_slice(),
         [Event::AttackHit { .. }, _]
     ));
     assert_eq!(g.forfeit(P0).len(), 1);
@@ -262,7 +262,7 @@ fn battle_mode_is_stored_but_does_not_affect_rules() {
         let p = g.current();
         let mut log = vec![g.started.clone()];
         log.extend(g.submit(p, "차표"));
-        log.extend(g.tick(20_000));
+        log.extend(g.tick(30_000));
         log.extend(g.forfeit(p));
         assert_eq!(g.state.battle_mode(), None);
         logs.push(log);
@@ -373,10 +373,10 @@ fn invariants_hold_over_scripted_matches() {
                 assert_eq!(g.state, before);
                 assert_eq!(g.state.turn_timer(), None);
             }
-            // 타이머는 항상 1..=20000
+            // 타이머는 항상 1..=30000
             if let Some(timer) = g.state.turn_timer() {
-                assert!(timer.remaining_ms >= 1 && timer.remaining_ms <= 20_000);
-                assert_eq!(timer.limit_ms, 20_000);
+                assert!(timer.remaining_ms >= 1 && timer.remaining_ms <= 30_000);
+                assert_eq!(timer.limit_ms, 30_000);
             }
         }
     }

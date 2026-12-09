@@ -46,6 +46,15 @@ class FakeNearbyGateway(
 
     override fun retry() = record("retry")
 
+    override fun openCodeEntry() = record("openCodeEntry")
+
+    override fun closeCodeEntry() = record("closeCodeEntry")
+
+    /** 번호 자체는 적지 않는다(시험 기록에도 번호를 남기지 않는 습관). */
+    override fun joinWithCode(code: String) = record("joinWithCode")
+
+    override fun answerCodeJoin(accept: Boolean) = record("answerCodeJoin:$accept")
+
     override fun onInputChange(text: String) = record("input")
 
     override fun submit() = record("submit")

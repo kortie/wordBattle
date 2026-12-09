@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.update
 // 친구 폰과 대결(BLE)의 화면 흐름(단위 B3 — ADR-0052·0054). 이 파일에는 BLE 라이브러리의 형이 없다.
 //
 //   권한 안내(어른과 함께) → 시스템 권한 창 → 블루투스 안내 → 부딪히기 → 확인 숫자 → 들어가는 중
-//   → (방을 만든 쪽) 친구 기다리기 → 대결 → 결과(이김·짐·그만하기·연결 끊김 = 승자 없음)
+//   → (방을 만든 쪽) 친구 기다리기(방 번호) → 대결
+//   번호로 들어가기(ADR-0065): 부딪히기 → 번호 넣기 → 확인 숫자(방장이 "들어와요") → 대결 / 못 들어감 → 결과(이김·짐·그만하기·연결 끊김 = 승자 없음)
 //
 // - 어느 화면을 보일지는 [nearbyStageOf] 한 곳에서 정한다(순수 함수 — 시험 대상).
 // - 권한은 이 기능에 들어온 뒤 안내 화면에서 아이가 누를 때만 묻는다. 거절해도 AI 대결은 된다.
@@ -43,8 +44,25 @@ sealed interface NearbyStage {
 
     data object Joining : NearbyStage
 
-    /** 방을 만들고 친구를 기다린다. */
-    data object WaitingForFriend : NearbyStage
+    /**
+     * 방을 만들고 친구를 기다린다. [roomCode]는 숫자 6자리(없으면 번호를 보이지 않는다),
+     * [codeChanged]면 "번호가 바뀌었어요"를 띄운다(ADR-0065 §1).
+     */
+    data class WaitingForFriend(val roomCode: String? = null, val codeChanged: Boolean = false) : NearbyStage
+
+    /** 친구 쪽: 방 번호를 넣는다. [restMs]가 있으면 쉬는 중(키패드 잠김). */
+    data class EnteringCode(val restMs: Long? = null) : NearbyStage
+
+    /** 친구 쪽: 방장의 답을 기다린다. [confirmCode]가 없으면 아직 찾는 중. */
+    data class CodeWaiting(val confirmCode: String?) : NearbyStage
+
+    data class CodeJoinFailed(val reason: CodeFailure) : NearbyStage
+
+    /** 방장 쪽: 친구가 번호로 들어오려 한다 — 확인 숫자를 보고 "들어와요"/"아니에요"(ADR-0065 §3). */
+    data class ApproveCodeJoin(val confirmCode: String, val peerName: String, val remainingMs: Long) : NearbyStage
+
+    /** 방장 쪽: 친구 없이 5분이 지나 방을 닫았다. */
+    data object RoomClosedIdle : NearbyStage
 
     data class Battle(val state: NearbyBattleState) : NearbyStage
 
@@ -94,11 +112,13 @@ fun nearbyStageOf(lobby: NearbyLobby, battle: NearbyBattleState?, permission: Ne
         val started = snap.log.isNotEmpty()
         val ended = snap.phase == Phase.Ended || snap.end != null
         if (started && (ended || battle.sessionOver)) return NearbyStage.Result(battle)
-        if (lobby == NearbyLobby.InSession && !battle.sessionOver) {
-            // 상대가 없으면 방을 만들고 기다리는 중, 상대가 있는데 대결 전이면 첫 화면을 받는 중.
+        if (lobby is NearbyLobby.InSession && !battle.sessionOver) {
+            // 상대가 없으면 방을 만들고 기다리는 중(번호 합류 요청이 있으면 그 승인), 상대가 있는데 대결 전이면 첫 화면을 받는 중.
             return when {
                 started -> NearbyStage.Battle(battle)
-                !battle.opponentPresent -> NearbyStage.WaitingForFriend
+                !battle.opponentPresent -> lobby.codeJoin
+                    ?.let { NearbyStage.ApproveCodeJoin(it.confirmCode, it.peerName, it.remainingMs) }
+                    ?: NearbyStage.WaitingForFriend(NearbyRoomCode.normalize(lobby.roomCode), lobby.codeChanged)
                 else -> NearbyStage.Joining
             }
         }
@@ -125,8 +145,12 @@ fun nearbyStageOf(lobby: NearbyLobby, battle: NearbyBattleState?, permission: Ne
         is NearbyLobby.Confirm -> NearbyStage.Confirm(lobby.code, lobby.peerName, lobby.waitingForPeer)
         NearbyLobby.Joining -> NearbyStage.Joining
         // 세션 안인데 대결 상태가 아직 없다(첫 화면을 받는 중) — 들어가는 중으로 보인다.
-        NearbyLobby.InSession -> NearbyStage.Joining
+        is NearbyLobby.InSession -> NearbyStage.Joining
         is NearbyLobby.Failed -> NearbyStage.Failed(lobby.reason)
+        is NearbyLobby.EnteringCode -> NearbyStage.EnteringCode(lobby.restMs)
+        is NearbyLobby.CodeWaiting -> NearbyStage.CodeWaiting(lobby.confirmCode)
+        is NearbyLobby.CodeJoinFailed -> NearbyStage.CodeJoinFailed(lobby.reason)
+        NearbyLobby.RoomClosedIdle -> NearbyStage.RoomClosedIdle
     }
 }
 
@@ -186,7 +210,7 @@ class NearbyFlow(val gateway: NearbyMatchGateway) : AutoCloseable {
     override fun close() {
         if (closed) return
         closed = true
-        if (gateway.lobby.value == NearbyLobby.InSession) gateway.leave()
+        if (gateway.lobby.value is NearbyLobby.InSession) gateway.leave()
         gateway.close()
     }
 

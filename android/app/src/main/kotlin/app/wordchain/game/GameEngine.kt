@@ -30,8 +30,8 @@ enum class EndReason { HitsReached, Forfeit, NoStartWord, Disconnected }
 /** 명령을 적용하지 않은 까닭(ffi-contract §5.8, §14.3). */
 enum class IgnoredReason { NotYourTurn, NoMatchInProgress, AiControlled }
 
-/** AI 난이도(ffi-contract §14.2의 level). */
-enum class AiLevel { Easy, Normal, Hard }
+/** AI 난이도(ffi-contract §14.2·§15.2의 level). 순서: 쉬움 < 보통 < 어려움 < 전문가(ADR-0063). 기본은 쉬움(ADR-0048). */
+enum class AiLevel { Easy, Normal, Hard, Expert }
 
 /** 엔진 이벤트(ffi-contract §5). */
 sealed interface GameEvent {
@@ -42,11 +42,13 @@ sealed interface GameEvent {
         val hitsToWin: Int,
     ) : GameEvent
 
+    /** deadEnd: 엔진이 이미 계산한 "이을 단어가 없는 한방단어인가"(ABI 4 — 표시용, 판정 아님. ffi-contract §15.2). */
     data class WordAccepted(
         val player: Int,
         val word: String,
         val nextChars: List<String>,
         val nextPlayer: Int,
+        val deadEnd: Boolean = false,
     ) : GameEvent
 
     /** word는 엔진이 다시 보여도 된다고 정한 때만 실린다(ADR-0020·0024). */
@@ -134,4 +136,59 @@ interface GameEngine : AutoCloseable {
     fun giveUpTurn(player: Int): EngineReply
     fun tick(elapsedMs: Long): EngineReply
     fun forfeit(player: Int): EngineReply
+}
+
+// ───────────────────────── 경험치·레벨 (ADR-0064, ffi-contract §15.3) ─────────────────────────
+// 계산은 Rust(wordchain-progress)가 한다. 여기에는 수치·곡선이 없다 — 요청을 만들 값과 응답을 담을 형만 있다.
+
+/** 대결 상대(경험치 요청의 opponent). 이름 짝짓기일 뿐 점수가 아니다. */
+enum class MatchOpponent {
+    AiEasy,
+    AiNormal,
+    AiHard,
+    AiExpert,
+    Nearby,
+    ;
+
+    companion object {
+        fun of(level: AiLevel): MatchOpponent = when (level) {
+            AiLevel.Easy -> AiEasy
+            AiLevel.Normal -> AiNormal
+            AiLevel.Hard -> AiHard
+            AiLevel.Expert -> AiExpert
+        }
+    }
+}
+
+/**
+ * 이 기기에서 본 대결 하나의 결과(경험치 요청의 result).
+ * @property won 내가 이겼는가(화면의 shownWinner == 내 자리). end가 HitsReached가 아니면 Rust가 쓰지 않는다.
+ * @property acceptedWords 기록에서 센 내 자리의 수락 단어 수(판정이 아니라 엔진이 수락한 것을 센 값).
+ */
+data class MatchOutcome(val opponent: MatchOpponent, val end: EndReason, val won: Boolean, val acceptedWords: Int)
+
+/** Rust가 돌려준 레벨 진행(응답 값 그대로). */
+data class LevelProgress(
+    val gained: Int,
+    val leveledUp: Boolean,
+    val totalXp: Long,
+    val level: Int,
+    val levelXp: Int,
+    val levelXpNeeded: Int,
+    val maxLevel: Boolean,
+) {
+    /** 막대의 채운 비율(0~1) — 응답의 두 값을 나눈 표시용 값. 최고 레벨이면 가득. */
+    val fraction: Float
+        get() = when {
+            maxLevel || levelXpNeeded <= 0 -> 1f
+            else -> (levelXp.toFloat() / levelXpNeeded).coerceIn(0f, 1f)
+        }
+
+    /** 경험치·숫자가 로그에 남지 않게 가린다. */
+    override fun toString(): String = "LevelProgress(<hidden>)"
+}
+
+/** 경험치 계산기(bridge의 ProgressCalculator를 감싼 것). 오류면 null — 대결 흐름을 막지 않는다(ADR-0064 §4). */
+fun interface ProgressPort {
+    fun apply(totalXp: Long, outcome: MatchOutcome?): LevelProgress?
 }

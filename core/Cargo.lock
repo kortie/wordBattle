@@ -740,6 +740,7 @@ dependencies = [
  "wordchain-ai",
  "wordchain-core",
  "wordchain-dict",
+ "wordchain-progress",
 ]
 
 [[package]]
@@ -759,6 +760,10 @@ dependencies = [
  "wordchain-core",
  "wordchain-ffi",
 ]
+
+[[package]]
+name = "wordchain-progress"
+version = "0.1.0"
 
 [[package]]
 name = "zerocopy"

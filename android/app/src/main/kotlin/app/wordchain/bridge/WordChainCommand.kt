@@ -122,6 +122,8 @@ enum class AiLevel {
     @SerialName("easy") EASY,
     @SerialName("normal") NORMAL,
     @SerialName("hard") HARD,
+    /** 전문가(ABI 4, ADR-0063). 첫 수가 아닌 차례에 한방단어를 낼 수 있다. */
+    @SerialName("expert") EXPERT,
 }
 
 /** 대결 종목. 엔진은 저장만 한다. Android 클라이언트는 늘 [TANK]를 보낸다(ADR-0045). */

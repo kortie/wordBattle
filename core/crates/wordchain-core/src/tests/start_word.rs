@@ -117,7 +117,7 @@ fn i2_same_seed_gives_the_same_start_word_sequence() {
             let p = g.current();
             if i % 3 == 0 {
                 g.play_any();
-                log.extend(g.tick(20_000));
+                log.extend(g.tick(30_000));
             } else {
                 log.extend(g.give_up(p));
             }

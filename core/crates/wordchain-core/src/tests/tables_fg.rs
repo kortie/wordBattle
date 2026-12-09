@@ -59,7 +59,7 @@ fn f1_f2_rejections_are_not_failures_then_timeout_hits() {
         assert!(matches!(events.as_slice(), [Event::WordRejected { .. }]));
         assert_eq!(g.current(), P1);
     }
-    let events = g.tick(20_000);
+    let events = g.tick(30_000);
     let (first, _, round) =
         expect_hit_then_reset(&events, &attack(P0, P1, [1, 0], HitCause::Timeout));
     assert_eq!((first, round), (P1, 2));
@@ -70,7 +70,7 @@ fn f3_third_hit_ends_the_match_without_round_reset() {
     let mut g = game_with_hits([2, 0]);
     make_turn_of(&mut g, P1);
     assert_eq!(
-        g.tick(20_000),
+        g.tick(30_000),
         vec![
             attack(P0, P1, [3, 0], HitCause::Timeout),
             ended(Some(P0), MatchEndReason::HitsReached, [3, 0]),
@@ -84,7 +84,7 @@ fn f4_two_two_then_p0_times_out() {
     let mut g = game_with_hits([2, 2]);
     make_turn_of(&mut g, P0);
     assert_eq!(
-        g.tick(20_000),
+        g.tick(30_000),
         vec![
             attack(P1, P0, [2, 3], HitCause::Timeout),
             ended(Some(P1), MatchEndReason::HitsReached, [2, 3]),
@@ -102,7 +102,7 @@ fn f5_give_up_is_an_immediate_turn_failure() {
     let events = g.give_up(P1);
     let (first, _, _) = expect_hit_then_reset(&events, &attack(P0, P1, [1, 0], HitCause::GaveUp));
     assert_eq!(first, P1);
-    assert_eq!(g.timer().remaining_ms, 20_000, "남은 15초는 버린다");
+    assert_eq!(g.timer().remaining_ms, 30_000, "남은 25초는 버린다");
 }
 
 #[test]
@@ -158,8 +158,8 @@ fn f9_give_up_by_the_other_player_is_ignored() {
         g.timer(),
         TurnTimer {
             player: P1,
-            remaining_ms: 16_000,
-            limit_ms: 20_000
+            remaining_ms: 26_000,
+            limit_ms: 30_000
         }
     );
 }
@@ -173,7 +173,7 @@ fn f10_f11_failing_on_the_start_word_is_also_a_hit() {
         let (events, cause) = if give_up {
             (g.give_up(P1), HitCause::GaveUp)
         } else {
-            (g.tick(20_000), HitCause::Timeout)
+            (g.tick(30_000), HitCause::Timeout)
         };
         expect_hit_then_reset(&events, &attack(P0, P1, [2, 0], cause));
     }
@@ -193,7 +193,7 @@ fn f12_game() -> Game {
         }
         g.submit(P0, "차표");
         matches!(
-            g.tick(20_000).as_slice(),
+            g.tick(30_000).as_slice(),
             [_, Event::RoundReset { start_word, .. }] if start_word == "녹차"
         )
     })
@@ -215,7 +215,7 @@ fn f12_to_f16_first_player_after_reset_is_the_one_who_was_hit() {
     // F13
     assert_eq!(g.submit(P0, "차표"), accepted(P0, "차표", &['표']));
     assert_eq!(
-        g.tick(20_000),
+        g.tick(30_000),
         vec![
             attack(P0, P1, [1, 0], HitCause::Timeout),
             Event::RoundReset {
@@ -259,7 +259,7 @@ fn f17_same_config_and_seed_start_the_same_way() {
 fn f18_same_player_hit_twice_in_a_row_keeps_going_first() {
     let mut g = game_with_hits([1, 0]);
     assert_eq!(g.current(), P1);
-    let events = g.tick(20_000);
+    let events = g.tick(30_000);
     let (first, _, round) =
         expect_hit_then_reset(&events, &attack(P0, P1, [2, 0], HitCause::Timeout));
     assert_eq!((first, round), (P1, 3));
@@ -343,7 +343,7 @@ fn f22_start_match_replaces_the_previous_match() {
         vec![g.started.clone()],
         "MatchStarted 하나, 같은 seed면 같은 시작"
     );
-    assert_eq!(g.timer().remaining_ms, 20_000);
+    assert_eq!(g.timer().remaining_ms, 30_000);
 
     // 대결 중: 이전 대결의 MatchEnded는 나오지 않고, 사용 단어·성공 횟수가 초기화된다.
     let mut g = Game::start(&base_dict().with_start_word("녹차"), &config(), P0, "기차");
@@ -358,7 +358,7 @@ fn f22_start_match_replaces_the_previous_match() {
         "사용 단어 목록이 비워졌다"
     );
     assert_eq!(
-        g.tick(20_000)[0],
+        g.tick(30_000)[0],
         attack(P0, P1, [1, 0], HitCause::Timeout),
         "성공 횟수가 초기화됐다"
     );
@@ -376,7 +376,7 @@ fn g1_to_g9_used_words_survive_round_reset() {
     assert_eq!(g.submit(P1, "표지"), accepted(P1, "표지", &['지']));
     // G4
     assert_eq!(
-        g.tick(20_000),
+        g.tick(30_000),
         vec![
             attack(P1, P0, [0, 1], HitCause::Timeout),
             Event::RoundReset {

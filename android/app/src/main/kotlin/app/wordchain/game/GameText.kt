@@ -6,8 +6,8 @@ package app.wordchain.game
 //   숨김 사유 3종(BannedWord, ExcludedWordKind, BannedCategory)은 한 문구로 통일(ADR-0021).
 // - 단어나 글자를 문장 속에 끼워 넣지 않는다(조사 어긋남 방지). 이름·단어는 따로 띄운다.
 // - "~해요"체, 비난하지 않는 말.
-// - 20초 같은 규칙 숫자는 대결 화면에서는 엔진 응답의 timer 값으로만 보여 준다(ADR-0013).
-//   설정 화면의 "한 차례 20초"는 바꿀 수 없는 규칙의 안내 문구다(ADR-0056).
+// - 30초 같은 규칙 숫자는 대결 화면에서는 엔진 응답의 timer 값으로만 보여 준다(ADR-0013).
+//   설정 화면의 "한 차례 30초"는 바꿀 수 없는 규칙의 안내 문구다(ADR-0056).
 // - Unity GameText.cs에서 지금도 쓰는 문구만 옮겼다. 종목·테마·한방단어 스위치 문구는 옮기지 않았다(ADR-0045·0049).
 // - 한방단어는 라운드 첫 수에서만 막힌다(ADR-0057) — 앱에서도 DeadEndOnFirstMove 문구가 나온다. DeadEndWord 행은 계약에 남아 있어 둔다.
 
@@ -131,6 +131,38 @@ object GameText {
     const val NEARBY_WAITING_FRIEND_TITLE = "친구를 기다리고 있어요"
     const val NEARBY_WAITING_FRIEND_NOTE = "친구 폰과 살짝 부딪혀요"
 
+    // ── 방 번호로 들어가기(ADR-0065 — kid-safety-reviewer 검토 전 제안) ──
+    const val NEARBY_CODE_ENTRY_BUTTON = "번호로 들어가기"
+    const val NEARBY_CODE_ENTRY_TITLE = "방 번호를 넣어요"
+    const val NEARBY_CODE_ENTRY_NOTE = "친구 화면에 보이는 숫자가 6개예요"
+    const val NEARBY_CODE_JOIN = "들어가기"
+    const val NEARBY_CODE_DELETE = "지우기"
+    const val NEARBY_CODE_BUMP_INSTEAD = "부딪히기로 하기"
+    const val NEARBY_CODE_REST_TITLE = "번호가 맞지 않았어요. 잠깐 쉬었다가 다시 해 봐요"
+    const val NEARBY_CODE_WAITING_TITLE = "친구가 숫자를 보고 있어요"
+    const val NEARBY_CODE_WAITING_NOTE = "친구 화면에 이 숫자가 보이면 친구가 '들어와요'를 눌러요"
+    const val NEARBY_CODE_FAILED_TITLE = "번호로 방을 찾지 못했어요"
+    const val NEARBY_CODE_FAILED_NOTE = "친구 화면의 번호를 다시 보고 넣어 봐요"
+    const val NEARBY_CODE_TRY_AGAIN = "다시 넣기"
+    const val NEARBY_ROOM_CODE_LABEL = "방 번호"
+    const val NEARBY_ROOM_CODE_NOTE = "친구가 부딪히기 어려우면 이 번호를 넣어요"
+    const val NEARBY_ROOM_CODE_ONLY_FRIEND = "번호는 같이 할 친구에게만 보여 줘요"
+    const val NEARBY_ROOM_CODE_CHANGED = "번호가 바뀌었어요. 친구에게 새 번호를 보여 줘요"
+    const val NEARBY_APPROVE_TITLE = "친구가 번호로 들어오려고 해요"
+    const val NEARBY_APPROVE_NOTE = "숫자가 같을 때만 '들어와요'를 눌러요. 모르는 친구면 '들어오지 마요'를 눌러요"
+    const val NEARBY_APPROVE_YES = "들어와요"
+    const val NEARBY_APPROVE_NO = "들어오지 마요"
+    const val NEARBY_ROOM_CLOSED_TITLE = "친구가 오지 않아서 방을 닫았어요"
+    const val NEARBY_ROOM_REOPEN = "다시 방 만들기"
+
+    /** 쉬는 동안 남은 초(올림). */
+    fun nearbyRestSeconds(remainingMs: Long): String = "${(remainingMs.coerceAtLeast(0) + 999) / 1000}초"
+
+    /** 번호로 들어가지 못한 까닭별 글. 모든 [CodeFailure]에 있다(시험). */
+    fun nearbyCodeFailure(reason: CodeFailure): NearbyCopy = when (reason) {
+        CodeFailure.NotFound -> NearbyCopy(NEARBY_CODE_FAILED_TITLE, NEARBY_CODE_FAILED_NOTE)
+    }
+
     // 대결 중
     const val NEARBY_RECONNECTING = "다시 연결하고 있어요"
     const val NEARBY_RECONNECTING_NOTE = "잠시만 기다려요"
@@ -177,7 +209,14 @@ object GameText {
         is NearbyStage.Confirm ->
             NearbyCopy(NEARBY_CONFIRM_TITLE, if (stage.waitingForPeer) NEARBY_CONFIRM_WAITING else NEARBY_CONFIRM_NOTE)
         NearbyStage.Joining -> NearbyCopy(NEARBY_JOINING)
-        NearbyStage.WaitingForFriend -> NearbyCopy(NEARBY_WAITING_FRIEND_TITLE, NEARBY_WAITING_FRIEND_NOTE)
+        is NearbyStage.WaitingForFriend -> NearbyCopy(NEARBY_WAITING_FRIEND_TITLE, NEARBY_WAITING_FRIEND_NOTE)
+        is NearbyStage.EnteringCode ->
+            if (stage.restMs != null) NearbyCopy(NEARBY_CODE_REST_TITLE) else NearbyCopy(NEARBY_CODE_ENTRY_TITLE, NEARBY_CODE_ENTRY_NOTE)
+        is NearbyStage.CodeWaiting ->
+            if (stage.confirmCode == null) NearbyCopy(NEARBY_SEARCHING) else NearbyCopy(NEARBY_CODE_WAITING_TITLE, NEARBY_CODE_WAITING_NOTE)
+        is NearbyStage.CodeJoinFailed -> nearbyCodeFailure(stage.reason)
+        is NearbyStage.ApproveCodeJoin -> NearbyCopy(NEARBY_APPROVE_TITLE, NEARBY_APPROVE_NOTE)
+        NearbyStage.RoomClosedIdle -> NearbyCopy(NEARBY_ROOM_CLOSED_TITLE)
         is NearbyStage.Failed -> nearbyFailure(stage.reason)
         is NearbyStage.Battle, is NearbyStage.Result -> null
     }
@@ -189,6 +228,17 @@ object GameText {
     const val NAME_EDIT_HINT = "눌러서 바꿀 수 있어요"
     const val NAME_EDIT_RULE = "한글·영어·숫자로 8글자까지"
     const val NAME_EDIT_DONE = "확인"
+    const val NAME_EDIT_PRIVACY = "진짜 이름은 쓰지 마요. 별명만 써요. 이 기기를 쓰는 다른 사람도 볼 수 있어요"
+    const val NAME_NEW_BUTTON = "새 이름 받기"
+    const val SETTINGS_RESET_BUTTON = "처음으로 되돌리기"
+    /** 버튼 위 설명(ADR-0062·0064): 이름과 레벨 진행을 함께 지운다는 것이 분명하게. */
+    const val SETTINGS_RESET_NOTE = "저장된 이름과 레벨이 지워져요. 새 이름으로 레벨 1부터 시작해요"
+    /** 확인 창(game-rules §9.1 제안 문구 — 제목과 설명을 ". "으로 이으면 글자 그대로 같다). */
+    const val RESET_CONFIRM_TITLE = "레벨과 이름이 처음으로 돌아가요"
+    const val RESET_CONFIRM_NOTE = "되돌릴까요?"
+    const val RESET_CONFIRM_FULL = "$RESET_CONFIRM_TITLE. $RESET_CONFIRM_NOTE"
+    const val RESET_CONFIRM_YES = "네, 되돌릴래요"
+    const val RESET_CONFIRM_NO = "그만두기"
     const val ON = "켜짐"
     const val OFF = "꺼짐"
     const val SELECTED = "골랐어요"
@@ -201,6 +251,16 @@ object GameText {
         AiLevel.Easy -> "쉬움"
         AiLevel.Normal -> "보통"
         AiLevel.Hard -> "어려움"
+        AiLevel.Expert -> "전문가"
+    }
+
+    /**
+     * 난이도 카드의 한 줄 설명(없으면 null). 전문가만(ADR-0063 §7 제안 문구 — kid-safety-reviewer 검토 대상).
+     * 난이도 카드에 승리 점수를 적지 않는다(ADR-0064 §5).
+     */
+    fun levelNote(level: AiLevel): String? = when (level) {
+        AiLevel.Expert -> "이을 단어가 없는 단어(한방단어)도 써요"
+        else -> null
     }
 
     // ───────────────────────── 설정 화면 (ADR-0056) ─────────────────────────
@@ -220,7 +280,7 @@ object GameText {
     const val KIND_OPENDICT_ONLY_NOTE = "다른 사전에는 없고 우리말샘에만 있는 말"
 
     /** 바꿀 수 없는 규칙 안내(설정 화면). */
-    const val FIXED_RULE_TIME = "한 차례 20초"
+    const val FIXED_RULE_TIME = "한 차례 30초"
     const val FIXED_RULE_DEAD_END = "첫 단어로는 끝이 막히는 말(한방단어)을 쓸 수 없어요"
 
     const val SETTINGS_ADULT_HEADER = "어른과 함께 정해요"
@@ -274,6 +334,12 @@ object GameText {
     const val TIME_RUNNING_LOW = "시간이 얼마 안 남았어요"
     const val MY_TURN = "내 차례예요"
     const val AI_THINKING = "AI가 생각 중이에요…"
+
+    /**
+     * 상대가 낸 단어가 한방단어일 때, 내 차례의 안내 칸(game-rules §9.1, ADR-0063 — 글자 그대로. 제안 문구, 검토 대상).
+     * 엔진의 word_accepted.dead_end 값으로만 정한다(판정이 아니다).
+     */
+    const val DEAD_END_HINT = "이 글자로 시작하는 단어가 없어요. '모르겠어요'를 눌러도 괜찮아요"
 
     /** CommandIgnored(not_your_turn) — 거절 문구가 아니라 차례 안내("친구" → "상대", ADR-0048). */
     const val NOT_YOUR_TURN = "지금은 상대 차례예요"
@@ -341,6 +407,24 @@ object GameText {
     const val RESULT_DISCONNECTED = "연결이 끊겨서 대결이 끝났어요"
 
     const val RESULT_ME = "나"
+
+    // ───────────────────────── 경험치·레벨 (ADR-0064, game-rules §9.1) ─────────────────────────
+    // 숫자는 모두 Rust 응답 값이다. 진 쪽을 비교·놀리는 말, "조금만 더 하면…" 같은 권유 문구를 두지 않는다.
+
+    /** 레벨 칩·결과 화면의 "레벨 3". */
+    fun levelLabel(level: Int): String = "레벨 $level"
+
+    /** 결과 화면의 "경험치 +47"(받은 것이 0이면 화면이 이 줄을 숨긴다). */
+    fun xpGained(gained: Int): String = "경험치 +$gained"
+
+    /** 레벨이 올랐을 때 "레벨 4가 됐어요!" / "레벨 3이 됐어요!" — 조사는 숫자를 읽은 끝소리로 고른다. */
+    fun levelUp(level: Int): String = "레벨 $level${numberSubjectParticle(level)} 됐어요!"
+
+    /** 아라비아 숫자를 한자어로 읽었을 때의 주격 조사(끝자리 2·4·5·9 → "가", 그 밖 → "이" — 0은 십·백 등 받침). */
+    fun numberSubjectParticle(n: Int): String = when (kotlin.math.abs(n) % 10) {
+        2, 4, 5, 9 -> "가"
+        else -> "이"
+    }
     const val PLAY_AGAIN = "한 번 더!"
     const val GO_HOME = "처음으로"
 
@@ -356,6 +440,8 @@ object GameText {
     /** 글자로만 보인다 — 링크·자동 링크 인식·길게 눌러 고르기·복사가 없다(ADR-0059 §3). */
     const val CONTACT_EMAIL = "kortie00@gmail.com"
     const val LICENSES_HEADER = "라이선스"
+    const val LICENSE_EXPANDED = "펼쳐짐"
+    const val LICENSE_COLLAPSED = "접힘"
     const val CLOSE_BUTTON = "닫기"
     const val FONT_LICENSE_HEADER = "Noto Sans KR 글꼴 라이선스 전문"
 

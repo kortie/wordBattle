@@ -6,7 +6,7 @@
 #   ./scripts/build-native.sh android   기기용 arm64-v8a (NDK r29) → android/app/src/main/jniLibs/arm64-v8a/
 #   ./scripts/build-native.sh host      개발 PC(Linux)용 — JVM 단위 시험이 불러오는 .so (앱에는 들어가지 않는다)
 #
-# 하는 일: 빌드 → 검사(내보낸 기호가 계약의 9개뿐인가, android는 16KB 정렬) → 복사(android만) → 크기·SHA-256 출력.
+# 하는 일: 빌드 → 검사(내보낸 기호가 계약의 11개뿐인가, android는 16KB 정렬) → 복사(android만) → 크기·SHA-256 출력.
 # 하지 않는 일: 도구 설치(없으면 설치 명령을 알리고 멈춘다), 커밋(.so는 커밋하지 않는다).
 #
 # 환경 변수(선택):
@@ -30,23 +30,26 @@ readonly NDK_MAJOR="29"
 readonly DEFAULT_NDK="$HOME/Android/Sdk/ndk/29.0.14206865"
 readonly ANDROID_TARGET="aarch64-linux-android"
 readonly ANDROID_ABI="arm64-v8a"
-# 내보내는 기호(docs/ffi-contract.md §14.6·§14.9). 정렬된 순서로 둔다.
-#   JNI 함수 4개 + C 함수 5개. wc_* 는 wordchain-ffi 를 rlib 으로 물어도 함께 내보내진다(2026-12-07 첫 빌드에서 확인).
-#   Kotlin 은 JNI 함수 4개만 부른다.
+# 내보내는 기호(docs/ffi-contract.md §14.6·§14.9·§15.4). 정렬된 순서로 둔다.
+#   JNI 함수 5개 + C 함수 6개(ABI 4). wc_* 는 wordchain-ffi 를 rlib 으로 물어도 함께 내보내진다(2026-12-07 첫 빌드에서 확인).
+#   Kotlin 은 JNI 함수 5개만 부른다.
 readonly EXPECTED_SYMBOLS="Java_app_wordchain_bridge_NativeEngine_nativeAbiVersion
 Java_app_wordchain_bridge_NativeEngine_nativeEngineApply
 Java_app_wordchain_bridge_NativeEngine_nativeEngineFree
 Java_app_wordchain_bridge_NativeEngine_nativeEngineNew
+Java_app_wordchain_bridge_NativeEngine_nativeProgressApply
 wc_abi_version
 wc_engine_apply
 wc_engine_free
 wc_engine_new
+wc_progress_apply
 wc_string_free"
-# 옛 Unity 에디터용 라이브러리(wordchain-ffi)가 내보내는 것: C 함수 5개뿐.
+# 옛 Unity 에디터용 라이브러리(wordchain-ffi)가 내보내는 것: C 함수 6개뿐(ABI 4 — 동결된 Unity 쪽은 3을 기대하므로 쓰지 않는다).
 readonly FFI_EXPECTED_SYMBOLS="wc_abi_version
 wc_engine_apply
 wc_engine_free
 wc_engine_new
+wc_progress_apply
 wc_string_free"
 readonly PLUGINS_DIR="$REPO_ROOT/unity/WordChainBattle/Assets/Plugins"
 

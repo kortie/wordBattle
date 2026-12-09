@@ -10,6 +10,7 @@ members = [
     "crates/wordchain-hangul",
     "crates/wordchain-core",
     "crates/wordchain-ai",
+    "crates/wordchain-progress",
     "crates/wordchain-cli",
     "crates/wordchain-ffi",
     "crates/wordchain-jni",

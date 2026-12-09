@@ -128,7 +128,7 @@ class NearbyFlowTest {
         assertEquals(GameText.NEARBY_CONFIRM_WAITING, GameText.nearbyStage(flow.stage)!!.note)
         gateway.lobby.value = NearbyLobby.Joining
         assertEquals(NearbyStage.Joining, flow.stage)
-        gateway.lobby.value = NearbyLobby.InSession
+        gateway.lobby.value = NearbyLobby.InSession()
         assertEquals(NearbyStage.Joining, flow.stage) // 첫 화면을 받기 전
         gateway.lobby.value = NearbyLobby.Failed(NearbyFailure.NoPeerFound)
         assertEquals(NearbyStage.Failed(NearbyFailure.NoPeerFound), flow.stage)
@@ -136,10 +136,10 @@ class NearbyFlowTest {
 
     @Test
     fun `방을 만든 쪽은 친구를 기다리고, 친구가 오면 대결, 끝나면 결과`() {
-        gateway.lobby.value = NearbyLobby.InSession
+        gateway.lobby.value = NearbyLobby.InSession()
         val waiting = NearbyBattleState(battle = BattleState(snapshot = MatchSnapshot(phase = Phase.Waiting)), opponentPresent = false)
         gateway.battle.value = waiting
-        assertEquals(NearbyStage.WaitingForFriend, flow.stage)
+        assertEquals(NearbyStage.WaitingForFriend(), flow.stage)
         gateway.battle.value = waiting.copy(opponentPresent = true)
         assertEquals(NearbyStage.Joining, flow.stage)
 
@@ -159,7 +159,7 @@ class NearbyFlowTest {
 
     @Test
     fun `연결 끊김·그만하기 결과는 승자가 없다`() {
-        gateway.lobby.value = NearbyLobby.InSession
+        gateway.lobby.value = NearbyLobby.InSession()
         val p = playing()
         val cut = ended(p, EndReason.Disconnected, winner = null).copy(sessionOver = true)
         gateway.battle.value = cut
@@ -206,7 +206,7 @@ class NearbyFlowTest {
 
     @Test
     fun `닫으면 세션에서 나가고 게이트웨이를 닫는다 - 두 번 닫아도 한 번`() {
-        gateway.lobby.value = NearbyLobby.InSession
+        gateway.lobby.value = NearbyLobby.InSession()
         flow.close()
         flow.close()
         assertEquals(listOf("leave", "close"), gateway.calls)
@@ -246,7 +246,7 @@ class NearbyFlowTest {
             NearbyStage.Confirm("12", "친구", false),
             NearbyStage.Confirm("12", "친구", true),
             NearbyStage.Joining,
-            NearbyStage.WaitingForFriend,
+            NearbyStage.WaitingForFriend(),
         ) + NearbyRadio.entries.map { NearbyStage.RadioUnavailable(it) } + NearbyFailure.entries.map { NearbyStage.Failed(it) }
         for (s in lobbyStages) assertNotNull(s.toString(), GameText.nearbyStage(s)?.title?.takeIf { it.isNotBlank() })
         // 모든 합류 단계(NearbyLobby)가 화면 단계로 이어지고 문구가 있다.
@@ -257,7 +257,7 @@ class NearbyFlowTest {
             NearbyLobby.TryBumpAgain,
             NearbyLobby.Confirm("01", "친구", false, 0),
             NearbyLobby.Joining,
-            NearbyLobby.InSession,
+            NearbyLobby.InSession(),
         ) + NearbyRadio.entries.map { NearbyLobby.RadioProblem(it) } + NearbyFailure.entries.map { NearbyLobby.Failed(it) }
         for (l in lobbies) {
             val stage = nearbyStageOf(l, null, NearbyPermission())

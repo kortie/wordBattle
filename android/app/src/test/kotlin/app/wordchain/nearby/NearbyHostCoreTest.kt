@@ -186,7 +186,7 @@ class NearbyHostCoreTest {
         tick(5_000) // 앱이 멈췄다 돌아온 것처럼
         assertEquals("tick:250", engine.calls.last())
         val remaining = view(HOST).timer!!.remainingMs
-        assertEquals(20_000 - 350, remaining)
+        assertEquals(30_000 - 350, remaining)
         // 차례 시간이 다 되면 엔진이 공격 성공을 낸다 — 연출 뒤 다음 라운드.
         repeat(200) { if (core.currentPhase == WirePhase.Playing) tick(250) }
         assertEquals(WirePhase.Presenting, core.currentPhase)

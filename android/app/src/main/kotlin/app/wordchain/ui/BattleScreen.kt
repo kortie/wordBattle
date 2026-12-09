@@ -420,14 +420,23 @@ private fun ColumnScope.Controls(st: BattleState, actions: BattleActions) {
     InputBar(st, actions)
 }
 
-/** 안내 칸 하나(ADR-0044 §3). 단어는 문구 표와 엔진이 모두 허락할 때만 따로 크게 보인다(ADR-0020·0021·0024). */
-@Composable
-private fun NoticeSlot(st: BattleState) {
-    val notice = st.snapshot.notice ?: return
-    val (message, word) = when (notice) {
+/** 안내 칸에 보일 글(순수 함수 — 시험 대상). 거절·차례 안내가 먼저이고, 없을 때만 한방단어 안내(ADR-0063). */
+fun noticeTextOf(st: BattleState): Pair<String, String?>? {
+    val snap = st.snapshot
+    return when (val notice = snap.notice) {
         is Notice.Rejected -> GameText.reject(notice.reason).message to notice.word
         is Notice.NotYourTurn -> GameText.NOT_YOUR_TURN to null
+        null -> if (snap.deadEndHint) GameText.DEAD_END_HINT to null else null
     }
+}
+
+/**
+ * 안내 칸 하나(ADR-0044 §3 — 기록 밖). 단어는 문구 표와 엔진이 모두 허락할 때만 따로 크게 보인다(ADR-0020·0021·0024).
+ * 상대가 낸 단어가 한방단어이면(엔진의 dead_end) 같은 칸에 "이 글자로 시작하는 낱말이 없어요…"를 보인다 — 기록은 그대로.
+ */
+@Composable
+private fun NoticeSlot(st: BattleState) {
+    val (message, word) = noticeTextOf(st) ?: return
     Column(
         Modifier
             .fillMaxWidth()

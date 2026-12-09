@@ -28,6 +28,7 @@ import app.wordchain.game.GameText
 import app.wordchain.game.NearbyBattleState
 import app.wordchain.game.NearbyFlow
 import app.wordchain.game.NearbyStage
+import app.wordchain.game.RecordedMatch
 import app.wordchain.game.nearbyStageOf
 
 // 친구 폰과 대결 화면 묶음(단위 B3). 단계는 nearbyStageOf가 정하고, 여기는 시스템 창(권한·블루투스·앱 설정)을 여는 일과
@@ -37,7 +38,15 @@ import app.wordchain.game.nearbyStageOf
 // - 세션 동안 화면을 켜 둔다(창 속성 — 권한이 필요 없다, ADR-0052 §3).
 
 @Composable
-fun NearbyRoute(flow: NearbyFlow, level: AiLevel, onHome: () -> Unit, onUseAi: () -> Unit) {
+fun NearbyRoute(
+    flow: NearbyFlow,
+    level: AiLevel,
+    onHome: () -> Unit,
+    onUseAi: () -> Unit,
+    /** 끝난 대결의 경험치 기록(차례 번호로 찾는다 — 내 것만, BLE로 오가지 않는다. ADR-0064 §7). */
+    xpFor: (turn: Int) -> RecordedMatch? = { null },
+    onCelebrated: (turn: Int) -> Unit = {},
+) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val gateway = flow.gateway
@@ -92,6 +101,10 @@ fun NearbyRoute(flow: NearbyFlow, level: AiLevel, onHome: () -> Unit, onUseAi: (
         onLeaveRoom = flow::leaveRoom,
         onRetry = gateway::retry,
         onHome = onHome,
+        onOpenCodeEntry = gateway::openCodeEntry,
+        onCloseCodeEntry = gateway::closeCodeEntry,
+        onJoinWithCode = gateway::joinWithCode,
+        onAnswerCodeJoin = gateway::answerCodeJoin,
     )
 
     when (stage) {
@@ -125,10 +138,20 @@ fun NearbyRoute(flow: NearbyFlow, level: AiLevel, onHome: () -> Unit, onUseAi: (
                 showAgain = again.show,
                 againEnabled = again.enabled,
                 againNote = again.note,
+                xp = xpFor(stage.state.battle.snapshot.turn),
+                onCelebrated = { onCelebrated(stage.state.battle.snapshot.turn) },
             )
         }
         else -> {
-            BackHandler { onHome() }
+            // 번호 화면에서 뒤로: 기다리는 중이면 그만두고, 넣는 중이면 부딪히기로 돌아간다. 방장 승인 화면은 "아니에요".
+            BackHandler {
+                when (stage) {
+                    is NearbyStage.CodeWaiting -> gateway.cancel()
+                    is NearbyStage.EnteringCode, is NearbyStage.CodeJoinFailed -> gateway.closeCodeEntry()
+                    is NearbyStage.ApproveCodeJoin -> gateway.answerCodeJoin(false)
+                    else -> onHome()
+                }
+            }
             NearbyLobbyScreen(stage, lobbyActions)
         }
     }

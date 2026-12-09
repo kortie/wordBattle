@@ -63,6 +63,7 @@ fn fixed(give_up_permille: u16) -> AiParams {
         give_up_permille,
         think_ms_min: 3_000,
         think_ms_max: 3_000,
+        dead_end_permille: 0,
     }
 }
 
@@ -71,6 +72,7 @@ fn table_of(params: AiParams) -> AiParamTable {
         easy: params,
         normal: params,
         hard: params,
+        expert: params,
     }
 }
 
@@ -175,6 +177,18 @@ fn accepted(player: PlayerId, word: &str, next: char) -> Event {
         word: word.into(),
         next_chars: vec![next],
         next_player: player.opponent(),
+        dead_end: false,
+    }
+}
+
+/// 한방단어의 수락(`dead_end: true` — ADR-0063).
+fn accepted_dead_end(player: PlayerId, word: &str, next: char) -> Event {
+    Event::WordAccepted {
+        player,
+        word: word.into(),
+        next_chars: vec![next],
+        next_player: player.opponent(),
+        dead_end: true,
     }
 }
 
@@ -635,7 +649,7 @@ fn no_timer_warning_or_timeout_on_the_ai_turn() {
 #[test]
 fn human_timeout_keeps_the_usual_events_and_ai_waits() {
     let mut t = Table::start(fixed(0));
-    let events = t.tick(20_000);
+    let events = t.tick(30_000);
     assert!(matches!(
         events.as_slice(),
         [
@@ -644,7 +658,7 @@ fn human_timeout_keeps_the_usual_events_and_ai_waits() {
         ] if *attacker == P1 && *first_player == P0
     ));
     assert_eq!(t.tick(10_000), vec![]);
-    assert_eq!(t.timer(), (P0, 10_000));
+    assert_eq!(t.timer(), (P0, 20_000));
 }
 
 /// 계획을 세우다 사전 조회가 실패하면 그 명령의 결과는 그대로 돌려주고, 다음 `tick`에서 다시 세운다.
@@ -901,7 +915,10 @@ fn human_dead_end_word_is_accepted_and_the_ai_gives_up() {
         }]
     ));
     assert_eq!(t.ai_reply_to("차표"), vec![accepted(P1, "표지", '지')]);
-    assert_eq!(t.submit(P0, "지박"), vec![accepted(P0, "지박", '박')]);
+    assert_eq!(
+        t.submit(P0, "지박"),
+        vec![accepted_dead_end(P0, "지박", '박')]
+    );
     let events = t.tick(3_000);
     assert!(is_ai_give_up(&events, [1, 0]), "{events:?}");
     assert_eq!(
@@ -1137,7 +1154,7 @@ fn u64_seed_boundaries_survive_the_flattened_config() {
 #[test]
 fn malformed_ai_players_are_rejected_at_read_time() {
     for bad in [
-        r#"[{"player":1,"level":"expert"}]"#,
+        r#"[{"player":1,"level":"master"}]"#,
         r#"[{"player":2,"level":"easy"}]"#,
         r#"[{"player":1,"level":"easy","think_ms":100}]"#,
         r#"[{"player":1}]"#,
@@ -1183,12 +1200,12 @@ fn section_14_4_ai_move_is_an_ordinary_word_accepted_event() {
     let events = t.tick(3_000);
     assert_eq!(
         serde_json::to_string(&events).unwrap(),
-        r#"[{"type":"word_accepted","player":1,"word":"표지","next_chars":["지"],"next_player":0}]"#
+        r#"[{"type":"word_accepted","player":1,"word":"표지","next_chars":["지"],"next_player":0,"dead_end":false}]"#
     );
     let timer = t.driver.game().turn_timer().unwrap();
     assert_eq!(
         serde_json::to_string(&timer).unwrap(),
-        r#"{"player":0,"remaining_ms":20000,"limit_ms":20000}"#
+        r#"{"player":0,"remaining_ms":30000,"limit_ms":30000}"#
     );
 }
 
@@ -1283,6 +1300,7 @@ fn the_side_that_gives_up_less_wins_more() {
             give_up_permille: 50,
             ..base
         },
+        expert: base,
     };
     let report = run_series(&dict, AiLevel::Hard, AiLevel::Easy, 1..=60, table).unwrap();
     assert_eq!(report.invalid(), 0, "{report:?}");
@@ -1356,4 +1374,271 @@ fn two_ai_seats_move_at_most_once_per_tick() {
             (mover.opponent(), TURN_TIME_MS)
         );
     }
+}
+
+// ───────────────────────── 전문가: 둘째 수부터 한방단어 (ADR-0063, 표 Q) ─────────────────────────
+
+fn expert_at(player: PlayerId) -> AiSeat {
+    AiSeat {
+        player,
+        level: AiLevel::Expert,
+    }
+}
+
+/// 시험용 전문가 조절값: [`fixed`]에 한방단어를 고를 확률만 준다.
+fn expert(dead_end_permille: u16) -> AiParams {
+    AiParams {
+        dead_end_permille,
+        ..fixed(0)
+    }
+}
+
+/// 표 Q2·Q4: `기차` → 사람 `차감` → AI의 둘째 수. 후보는 한방단어 `감초`와, 한방단어만 남기는 `감수`·`감기`.
+fn expert_reply(params: AiParams, base: &MatchConfig) -> (Table, Vec<Event>) {
+    let mut t = Table::start_with(&fixture(), params, base, &[expert_at(P1)], P0, "기차");
+    let events = t.ai_reply_to("차감");
+    (t, events)
+}
+
+#[test]
+fn q2_expert_plays_a_dead_end_word_on_a_later_move() {
+    let (t, events) = expert_reply(expert(1_000), &app_config(0));
+    assert_eq!(events, vec![accepted_dead_end(P1, "감초", '초')]);
+    let stats = t.driver.stats_for(P1);
+    assert_eq!((stats.ai_moves, stats.ai_dead_end_moves), (1, 1));
+    assert_eq!(stats.ai_rejected, 0);
+}
+
+#[test]
+fn q3_the_hit_after_a_dead_end_word_is_counted() {
+    let (mut t, _) = expert_reply(expert(1_000), &app_config(0));
+    let events = t.apply(DriverCommand::GiveUpTurn { player: P0 });
+    assert!(matches!(
+        events.first(),
+        Some(Event::AttackHit { attacker, defender, .. }) if *attacker == P1 && *defender == P0
+    ));
+    assert_eq!(t.driver.stats_for(P1).ai_dead_end_hits, 1);
+    assert_eq!(t.driver.stats_for(P0), DriverStats::default());
+}
+
+#[test]
+fn q4_zero_permille_or_hard_level_keeps_the_old_rule() {
+    // 조절값 0: 한방단어를 고르지 않는다 — `감수`·`감기`도 조건 7로 빠지므로 포기한다.
+    let (_, events) = expert_reply(expert(0), &app_config(0));
+    assert!(is_ai_give_up(&events, [1, 0]), "{events:?}");
+    // Q5: 제품의 어려움도 한방단어를 내지 않는다(표 L12).
+    let hard = AiParams::for_level(AiLevel::Hard);
+    let mut t = Table::start_with(
+        &fixture(),
+        AiParams {
+            think_ms_min: 3_000,
+            think_ms_max: 3_000,
+            give_up_permille: 0,
+            ..hard
+        },
+        &app_config(0),
+        &[normal_at(P1)],
+        P0,
+        "기차",
+    );
+    assert!(is_ai_give_up(&t.ai_reply_to("차감"), [1, 0]));
+}
+
+#[test]
+fn expert_does_not_play_dead_end_words_when_the_rules_forbid_them() {
+    let mut forbidden = app_config(0);
+    forbidden.rules.allow_dead_end_words = false;
+    let (t, events) = expert_reply(expert(1_000), &forbidden);
+    assert!(is_ai_give_up(&events, [1, 0]), "{events:?}");
+    assert_eq!(t.driver.stats().ai_rejected, 0);
+}
+
+/// 표 Q1: 라운드의 첫 수에는 한방단어를 고르지 않는다(내면 `DeadEndOnFirstMove`로 거절됐을 것이다).
+#[test]
+fn q1_expert_never_plays_a_dead_end_word_as_the_first_move() {
+    let base = app_config(0);
+    // `무박`(한방)뿐이면 포기, `무도`(→ `도구`)가 있으면 그것을 낸다 — 확률 1000이어도.
+    let only_dead_end = fixture().with_word("무박", ai_noun());
+    let mut t = Table::start_with(
+        &only_dead_end,
+        expert(1_000),
+        &base,
+        &[expert_at(P1)],
+        P0,
+        "기차",
+    );
+    assert!(is_ai_give_up(&t.ai_reply_to("차도"), [1, 0])); // 2라운드: 시작 단어 `나무`, 선공 AI
+    assert!(t
+        .driver
+        .game()
+        .match_view()
+        .unwrap()
+        .is_first_move_of_round());
+    let events = t.tick(3_000);
+    assert!(
+        matches!(
+            events.first(),
+            Some(Event::AttackHit {
+                hits: [2, 0],
+                cause: HitCause::GaveUp,
+                ..
+            })
+        ),
+        "{events:?}"
+    );
+    assert_eq!(t.driver.stats().ai_rejected, 0);
+    assert_eq!(t.driver.stats().ai_dead_end_moves, 0);
+
+    let with_reply = only_dead_end.with_word("무도", ai_noun());
+    let mut t = Table::start_with(
+        &with_reply,
+        expert(1_000),
+        &base,
+        &[expert_at(P1)],
+        P0,
+        "기차",
+    );
+    assert!(is_ai_give_up(&t.ai_reply_to("차도"), [1, 0]));
+    assert_eq!(t.tick(3_000), vec![accepted(P1, "무도", '도')]);
+    assert_eq!(t.driver.stats().ai_rejected, 0);
+}
+
+/// 여러 seed에서 AI끼리(전문가 둘, 확률 1000) 대결해도 첫 수의 한방단어 거절이 한 번도 없다.
+#[test]
+fn expert_only_matches_never_have_a_rejected_ai_word() {
+    // 초급 등급어가 돌아가며 이어지는 사전에 한방단어 `가박`·`구박`(`박`으로 시작하는 말이 없다)을 더한다.
+    let dict = arena()
+        .with_word("가박", start_word_noun())
+        .with_word("구박", start_word_noun());
+    let table = table_of(AiParams {
+        vocab_max: Difficulty::Beginner,
+        ..expert(1_000)
+    });
+    let mut dead_end_moves = 0;
+    for seed in 0..60 {
+        let seats = seats_for(seed, AiLevel::Expert, AiLevel::Expert);
+        let report = run_match(&dict, app_config(seed), seats, table).unwrap();
+        assert_ne!(report.invalid, Some(Invalid::AiRejected), "seed {seed}");
+        let [a, b] = report.stats;
+        assert_eq!(a.ai_rejected + b.ai_rejected, 0, "seed {seed}");
+        dead_end_moves += a.ai_dead_end_moves + b.ai_dead_end_moves;
+    }
+    assert!(
+        dead_end_moves > 0,
+        "전문가가 한방단어를 한 번은 냈어야 한다"
+    );
+}
+
+/// 표 Q8·Q9: 한방단어 후보도 안전 조건(1~6)을 지킨다 — 금지 카테고리·인명·방언 전용·허용 목록 구제·금지어·쓴 단어.
+#[test]
+fn q8_q9_dead_end_candidates_keep_the_safety_conditions() {
+    // `차장` 뒤의 `장어`를 한방단어로 만든다(`어부`를 뺀 사전). `장갑` → `갑부`는 남아 `차장`은 한방단어가 아니다.
+    let dict_with = |info: WordInfo| {
+        FakeDictionary::new()
+            .with_start_word("기차")
+            .with_start_word("나무")
+            .with_nouns(["차장", "장갑", "갑부", "부자", "자두", "두부"])
+            .with_nouns(["무지", "지도", "도구", "구두"])
+            .with_word("장어", info)
+    };
+    let reply = |dict: &FakeDictionary, base: &MatchConfig| {
+        let mut t = Table::start_with(dict, expert(1_000), base, &[expert_at(P1)], P0, "기차");
+        t.ai_reply_to("차장")
+    };
+    // 안전한 등급어면 한방단어로 낸다.
+    assert_eq!(
+        reply(&dict_with(ai_noun()), &app_config(0)),
+        vec![accepted_dead_end(P1, "장어", '어')]
+    );
+    let graded = |mut info: WordInfo| {
+        info.sources.krdict = true;
+        info.difficulty = Some(Difficulty::Beginner);
+        info
+    };
+    let mut rescued = ai_noun();
+    rescued.safe_without_allowlist = false;
+    // 추가 금지 카테고리(앱의 금속 막기와 같은 길 — 픽스처 사전이 아는 `military`로 본다)
+    let extra = {
+        let dict = FakeDictionary::new().with_categorized_noun("장어", "military");
+        graded(dict_info(&dict, "장어"))
+    };
+    let mut extra_banned = app_config(0);
+    extra_banned
+        .banned_categories
+        .push(wordchain_core::CategoryId::new("military"));
+    let cases = [
+        ("등급 없음", general_noun(), app_config(0)),
+        ("인명", graded(person_name()), app_config(0)),
+        ("방언으로만 실린 말", graded(dialect_noun()), app_config(0)),
+        ("허용 목록으로 풀린 말", rescued, app_config(0)),
+        ("추가 금지 카테고리", extra, extra_banned),
+    ];
+    for (label, info, base) in cases {
+        let events = reply(&dict_with(info), &base);
+        assert!(is_ai_give_up(&events, [1, 0]), "{label}: {events:?}");
+    }
+    let mut banned = app_config(0);
+    banned.banned_words.push("장어".into());
+    let events = reply(&dict_with(ai_noun()), &banned);
+    assert!(is_ai_give_up(&events, [1, 0]), "금지어: {events:?}");
+}
+
+/// 표 Q10: 같은 seed·설정·명령 순서면 전문가의 단어·시점까지 같다.
+#[test]
+fn q10_expert_is_deterministic() {
+    let run = || {
+        let mut t = Table::start_with(
+            &fixture(),
+            AiParams::for_level(AiLevel::Expert),
+            &app_config(0),
+            &[expert_at(P1)],
+            P0,
+            "기차",
+        );
+        t.submit(P0, "차감");
+        let mut log = Vec::new();
+        for _ in 0..20 {
+            log.push(t.tick(250));
+        }
+        log
+    };
+    assert_eq!(run(), run());
+}
+
+/// `"expert"`가 든 `ai_players`를 읽는다(ABI 4의 `start_match`).
+#[test]
+fn expert_seat_is_read_from_json() {
+    let json = start_match_json("42", Some(r#"[{"player":1,"level":"expert"}]"#));
+    assert_eq!(parsed_config(&json).ai_players, vec![expert_at(P1)]);
+}
+
+/// 표 Q6: 전문가 상대여도 사람이 라운드 첫 수로 한방단어를 내면 `DeadEndOnFirstMove`로 거절된다.
+
+#[test]
+fn q6_human_dead_end_first_move_is_rejected_vs_expert() {
+    let dict = fixture().with_word("차박", ai_noun());
+    let mut t = Table::start_with(
+        &dict,
+        expert(1_000),
+        &app_config(0),
+        &[expert_at(P1)],
+        P0,
+        "기차",
+    );
+    let events = t.submit(P0, "차박");
+    assert!(
+        matches!(
+            events.as_slice(),
+            [Event::WordRejected {
+                reason: wordchain_core::RejectReason::DeadEndOnFirstMove,
+                ..
+            }]
+        ),
+        "{events:?}"
+    );
+    // 거절은 턴을 넘기지 않는다: 같은 사람이 이어서 평범한 단어를 낸다.
+    assert!(matches!(
+        t.submit(P0, "차도").as_slice(),
+        [Event::WordAccepted { .. }]
+    ));
 }

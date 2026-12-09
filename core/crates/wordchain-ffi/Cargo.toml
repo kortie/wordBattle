@@ -19,6 +19,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 # 사전 구현(SQLite). 쓰는 곳은 src/dict_open.rs 하나다.
 wordchain-dict = { workspace = true }
+# 경험치·레벨 계산(순수 함수, 외부 의존성 없음). 쓰는 곳은 src/progress.rs와 wc_progress_apply다(§15.3, ADR-0064).
+wordchain-progress = { path = "../wordchain-progress" }
 
 [dev-dependencies]
 # 가짜 사전(FakeDictionary)은 테스트에서만 켠다. 앱 빌드에는 들어가지 않는다.

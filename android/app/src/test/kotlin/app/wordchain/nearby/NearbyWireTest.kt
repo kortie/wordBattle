@@ -70,7 +70,7 @@ class NearbyWireTest {
         val v = baseView().copy(
             notice = WireNotice.Rejected(3, RejectReason.AlreadyUsed, "기차"),
             end = WireEnd(EndReason.HitsReached, 1),
-            timer = WireTimer(1200, 20_000, true),
+            timer = WireTimer(1200, 30_000, true),
             log = listOf(LogEntry.Start("기차"), LogEntry.Word(0, "차표"), LogEntry.Hit(1, 0, HitCause.Timeout), LogEntry.Round(2)),
         )
         val decoded = NearbyWire.decodeView(NearbyWire.encodeView(v))

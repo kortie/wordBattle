@@ -30,6 +30,7 @@ import app.wordchain.EngineStatus
 import app.wordchain.R
 import app.wordchain.game.AiLevel
 import app.wordchain.game.GameText
+import app.wordchain.game.LevelProgress
 
 // 처음 화면, 안내 화면(곧 만나요·엔진 준비 중·엔진 오류). About은 AboutScreen.kt, 스플래시는 SplashScreen.kt.
 
@@ -62,6 +63,7 @@ fun TitleScreen(
     onSettings: () -> Unit,
     onAbout: () -> Unit,
     onRetry: () -> Unit,
+    level: LevelProgress? = null,
 ) {
     ScreenColumn(verticalArrangement = Arrangement.spacedBy(Dims.GapXL, Alignment.CenterVertically)) {
         // 떠다니는 풍선 셋(장식)
@@ -78,6 +80,8 @@ fun TitleScreen(
         // 두 줄을 이은 문자열도 원주체 범위 검사를 거친다(줄바꿈은 검사에서 빠진다).
         DisplayAnnotatedText(title, TextSize.TITLE)
         AiFace(AiLevel.Easy, Dims.TitleAiFace)
+        // 레벨 칩(ADR-0064 §5) — 누를 수 없다. 계산기를 쓸 수 없으면 숨긴다.
+        if (level != null) LevelChip(level)
         Spacer(Modifier.height(4.dp))
         StickerButton(GameText.PLAY_AI_BUTTON, onPlayAi, Modifier.fillMaxWidth())
         if (showNearby) {

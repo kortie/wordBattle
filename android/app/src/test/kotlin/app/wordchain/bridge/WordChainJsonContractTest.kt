@@ -18,6 +18,7 @@ class WordChainJsonContractTest {
     private val commandExamples = ContractDoc.examples("\n## 4. 명령", "\n## 5. 이벤트")
     private val eventExamples = ContractDoc.examples("\n### 5.1 `match_started`", "\n### 5.9 응답 전체 예시")
     private val abi3StartMatch = ContractDoc.examples("\n### 14.2 `start_match`", "\n### 14.3")[0]
+    private val abi4Examples = ContractDoc.examples("\n### 15.2 `\"expert\"`", "\n### 15.3")
 
     /** Kotlin은 `ai_players`를 늘 적는다. 예시에 없으면 `[]`를 더한 것이 기대값이다. */
     private fun withAiPlayers(command: JsonObject): JsonObject {
@@ -29,7 +30,7 @@ class WordChainJsonContractTest {
     @Test
     fun everyCommandExampleRoundTripsWithTheSameJsonValue() {
         assertEquals("§4의 예시 수가 바뀌었다", 7, commandExamples.size)
-        for (example in commandExamples + abi3StartMatch) {
+        for (example in commandExamples + abi3StartMatch + abi4Examples[0]) {
             val command = WordChainJson.decodeCommand(example.toString())
             val written = ContractDoc.parse(WordChainJson.encodeCommand(command))
             assertEquals(withAiPlayers(example), written)
@@ -63,10 +64,35 @@ class WordChainJsonContractTest {
     fun aiSeatsAreWrittenAsInTheContract() {
         val command = StartMatch(MatchConfig(seed = 42u, aiPlayers = listOf(AiSeat(1, AiLevel.EASY))))
         assertEquals(abi3StartMatch, ContractDoc.parse(WordChainJson.encodeCommand(command)))
-        for ((level, name) in listOf(AiLevel.EASY to "easy", AiLevel.NORMAL to "normal", AiLevel.HARD to "hard")) {
+        val levels = listOf(
+            AiLevel.EASY to "easy", AiLevel.NORMAL to "normal", AiLevel.HARD to "hard", AiLevel.EXPERT to "expert",
+        )
+        assertEquals(AiLevel.entries.toList(), levels.map { it.first })
+        for ((level, name) in levels) {
             val text = WordChainJson.encodeCommand(StartMatch(MatchConfig(seed = 1u, aiPlayers = listOf(AiSeat(0, level)))))
             assertTrue(text, text.contains(""""ai_players":[{"player":0,"level":"$name"}]"""))
         }
+    }
+
+    /** 계약 §15.2: 전문가 자리가 든 `start_match`와 `dead_end`가 든 `word_accepted`. */
+    @Test
+    fun abi4ExpertSeatAndDeadEndAreWrittenAndReadAsInTheContract() {
+        assertEquals("§15.2의 예시 수가 바뀌었다", 2, abi4Examples.size)
+        val expert = StartMatch(
+            MatchConfig(
+                bannedCategories = listOf("metal"),
+                seed = 42u,
+                aiPlayers = listOf(AiSeat(1, AiLevel.EXPERT)),
+            ),
+        )
+        assertEquals(abi4Examples[0], ContractDoc.parse(WordChainJson.encodeCommand(expert)))
+        assertEquals(expert, WordChainJson.decodeCommand(abi4Examples[0].toString()))
+
+        val deadEnd = WordChainJson.decodeEvent(abi4Examples[1].toString()) as WordAccepted
+        assertEquals(WordAccepted(1, "알루미늄", listOf("늄", "윰"), 0, deadEnd = true), deadEnd)
+        assertEquals(abi4Examples[1], ContractDoc.parse(WordChainJson.encodeEvent(deadEnd)))
+        // 쓰기는 늘 `dead_end`를 적는다(기본값도 생략하지 않는다).
+        assertTrue(WordChainJson.encodeEvent(WordAccepted(0, "차표", listOf("표"), 1)).contains(""""dead_end":false"""))
     }
 
     @Test
@@ -162,7 +188,7 @@ class WordChainJsonContractTest {
             ),
             reset.events,
         )
-        assertEquals(TurnTimer(1, 20_000, 20_000), reset.timer)
+        assertEquals(TurnTimer(1, 30_000, 30_000), reset.timer)
     }
 
     @Test
@@ -225,7 +251,9 @@ class WordChainJsonContractTest {
             // 주의: kotlinx-serialization-json은 따옴표 친 숫자("0")를 정수로 받아들인다. 그 경우는 여기서 걸러지지 않는다.
             // 자리 번호가 0·1이 아님
             """{"ok":true,"events":[{"type":"word_accepted","player":2,"word":"$secret","next_chars":["어"],"next_player":1}],"timer":null}""",
-            """{"ok":true,"events":[],"timer":{"player":7,"remaining_ms":1,"limit_ms":20000}}""",
+            """{"ok":true,"events":[],"timer":{"player":7,"remaining_ms":1,"limit_ms":30000}}""",
+            // dead_end의 형이 다름
+            """{"ok":true,"events":[{"type":"word_accepted","player":0,"word":"$secret","next_chars":["어"],"next_player":1,"dead_end":"yes"}],"timer":null}""",
             // hits는 두 칸
             """{"ok":true,"events":[{"type":"match_ended","winner":0,"reason":"forfeit","hits":[1]}],"timer":null}""",
             // 깨진 JSON, 객체가 아님, ok 없음

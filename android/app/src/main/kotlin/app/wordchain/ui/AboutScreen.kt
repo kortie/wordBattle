@@ -1,6 +1,18 @@
 package app.wordchain.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,11 +88,15 @@ fun AboutScreen(coffee: CoffeeUi, coffeeActions: CoffeeActions, onClose: () -> U
             }
         }
 
+        Box(Modifier.padding(top = Dims.Gap)) {
+            StickerButton(GameText.COFFEE_BUTTON, coffeeActions.onRequest, Modifier.fillMaxWidth(), kind = ButtonKind.Ghost, height = Dims.SecondaryButtonHeight)
+        }
+
         BodyText(GameText.LICENSES_HEADER, TextSize.BODY, bold = true, modifier = Modifier.fillMaxWidth())
-        LinesCard(GameText.DICTIONARY_CREDITS)
-        LinesCard(GameText.FONT_CREDITS)
-        InfoCard {
-            BodyText(GameText.OPEN_SOURCE_HEADER, TextSize.BODY, bold = true)
+        // 항목마다 접힘이 기본이고 따로 열고 닫는다. 상태는 저장하지 않는다(remember만).
+        LicenseCard(GameText.DICTIONARY_CREDITS.first()) { LicenseLines(GameText.DICTIONARY_CREDITS.drop(1)) }
+        LicenseCard(GameText.FONT_CREDITS.first()) { LicenseLines(GameText.FONT_CREDITS.drop(1)) }
+        LicenseCard(GameText.OPEN_SOURCE_HEADER) {
             for ((name, license) in GameText.OPEN_SOURCE_LIBRARIES) {
                 Column(Modifier.padding(top = 4.dp)) {
                     BodyText(name, TextSize.SMALL)
@@ -88,14 +104,9 @@ fun AboutScreen(coffee: CoffeeUi, coffeeActions: CoffeeActions, onClose: () -> U
                 }
             }
         }
-        BodyText(GameText.FONT_LICENSE_HEADER, TextSize.BODY, bold = true, modifier = Modifier.fillMaxWidth())
-        BodyText(ofl, TextSize.SMALL, color = Palette.Ink, modifier = Modifier.fillMaxWidth())
-        BodyText(GameText.BOUNCY_CASTLE_LICENSE_HEADER, TextSize.BODY, bold = true, modifier = Modifier.fillMaxWidth())
-        BodyText(bouncyCastle, TextSize.SMALL, color = Palette.Ink, modifier = Modifier.fillMaxWidth())
+        LicenseCard(GameText.FONT_LICENSE_HEADER) { BodyText(ofl, TextSize.SMALL, modifier = Modifier.fillMaxWidth()) }
+        LicenseCard(GameText.BOUNCY_CASTLE_LICENSE_HEADER) { BodyText(bouncyCastle, TextSize.SMALL, modifier = Modifier.fillMaxWidth()) }
 
-        Box(Modifier.padding(top = Dims.Gap)) {
-            StickerButton(GameText.COFFEE_BUTTON, coffeeActions.onRequest, Modifier.fillMaxWidth(), kind = ButtonKind.Ghost, height = Dims.SecondaryButtonHeight)
-        }
         StickerButton(GameText.CLOSE_BUTTON, onClose, Modifier.fillMaxWidth())
     }
 
@@ -124,12 +135,52 @@ private fun InfoCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun LinesCard(lines: List<String>) {
-    InfoCard {
-        lines.forEachIndexed { i, line ->
-            BodyText(line, if (i == 0) TextSize.BODY else TextSize.SMALL, bold = i == 0)
+private fun LicenseLines(lines: List<String>) {
+    for (line in lines) BodyText(line, TextSize.SMALL)
+}
+
+/** 접었다 펴는 라이선스 카드: 제목 줄(48dp 이상, 버튼 역할·펼침 상태 설명)만 보이고 누르면 본문이 보인다. */
+@Composable
+private fun LicenseCard(title: String, body: @Composable () -> Unit) {
+    var expanded by remember { mutableStateOf(LicenseFold.DEFAULT_EXPANDED) }
+    val reduced = LocalReducedMotion.current
+    val shape = RoundedCornerShape(Dims.RadiusButton)
+    val state = if (expanded) GameText.LICENSE_EXPANDED else GameText.LICENSE_COLLAPSED
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Palette.MintTint)
+            .border(Dims.Outline, Palette.Line, shape),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .semantics(mergeDescendants = true) { stateDescription = state }
+                .clickable(role = Role.Button) { expanded = LicenseFold.toggle(expanded) }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BodyText(title, TextSize.BODY, bold = true, modifier = Modifier.weight(1f))
+            BodyText(if (expanded) "▲" else "▼", TextSize.SMALL, color = Palette.Slate)
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = if (reduced) EnterTransition.None else expandVertically(tween(180)) + fadeIn(tween(180)),
+            exit = if (reduced) ExitTransition.None else shrinkVertically(tween(180)) + fadeOut(tween(180)),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                body()
+            }
         }
     }
+}
+
+/** 라이선스 카드 접힘 규칙(화면 밖 상태 없음, 저장하지 않는다). */
+object LicenseFold {
+    const val DEFAULT_EXPANDED = false
+    fun toggle(expanded: Boolean): Boolean = !expanded
 }
 
 /** 후원 창: 어른 확인 → (Play 결제 창) → 고마워요 / 기다려요 / 지금은 안 돼요. */

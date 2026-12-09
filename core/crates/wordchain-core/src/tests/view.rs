@@ -234,3 +234,81 @@ fn reading_the_view_does_not_change_the_state() {
     assert_eq!(a.submit(P0, "차표"), b.submit(P0, "차표"));
     assert_eq!(a.give_up(P1), b.give_up(P1));
 }
+
+// ───────── ADR-0063: 라운드의 첫 수 조회, 수락 이벤트의 한방단어 표시 ─────────
+
+/// 한방단어 허용(앱 설정). `기차` → `차표` → `표지` → `지도`, `차비`·`지구`는 한방단어.
+fn app_rules() -> MatchConfig {
+    let mut cfg = MatchConfig::new(0);
+    cfg.rules.allow_dead_end_words = true;
+    cfg
+}
+
+#[test]
+fn is_first_move_of_round_follows_the_engine_definition() {
+    let dict = dict().with_start_word("녹차");
+    let mut g = Game::start(&dict, &app_rules(), P0, "기차");
+    let first = |g: &Game| g.state.match_view().unwrap().is_first_move_of_round();
+    // 시작 직후 참
+    assert!(first(&g));
+    // 거절 뒤에도 참(한방단어 `차비`는 첫 수라 거절된다)
+    assert_eq!(
+        g.submit(P0, "차비"),
+        rejected(P0, RejectReason::DeadEndOnFirstMove, Some("차비"))
+    );
+    assert!(first(&g));
+    // 시간이 흘러도 참
+    g.tick(8_000);
+    assert!(first(&g));
+    // 수락 뒤 거짓
+    assert!(is_accepted(&g.submit(P0, "차표")));
+    assert!(!first(&g));
+    // 라운드 리셋 뒤 다시 참
+    let events = g.give_up(P1);
+    assert!(matches!(events.as_slice(), [_, Event::RoundReset { .. }]));
+    assert!(first(&g));
+    // `is_first_move`와 같은 값이다
+    let view = g.state.match_view().unwrap();
+    assert_eq!(view.is_first_move_of_round(), view.is_first_move());
+}
+
+#[test]
+fn word_accepted_marks_dead_end_words() {
+    let dict = dict().with_noun("지구");
+    let mut g = Game::start(&dict, &app_rules(), P0, "기차");
+    // 이을 단어가 있는 단어는 `dead_end: false`
+    assert_eq!(g.submit(P0, "차표"), accepted(P0, "차표", &['표']));
+    assert_eq!(g.submit(P1, "표지"), accepted(P1, "표지", &['지']));
+    // 둘째 수부터는 한방단어를 낼 수 있고, 수락 이벤트에 `dead_end: true`가 실린다
+    assert_eq!(
+        g.submit(P0, "지구"),
+        vec![Event::WordAccepted {
+            player: P0,
+            word: "지구".into(),
+            next_chars: vec!['구'],
+            next_player: P1,
+            dead_end: true,
+        }]
+    );
+    assert_eq!(
+        serde_json::to_value(accepted_dead_end(P0, "지구", &['구'])).unwrap(),
+        serde_json::json!([{
+            "type": "word_accepted", "player": 0, "word": "지구",
+            "next_chars": ["구"], "next_player": 1, "dead_end": true
+        }])
+    );
+}
+
+#[test]
+fn dead_end_mark_uses_the_same_value_as_the_view() {
+    // 이미 쓴 단어는 빼지 않는다: `표지` 뒤의 `지도`를 써도 `표지`는 한방단어가 아니다.
+    let dict = dict().with_start_word("녹차");
+    let mut g = Game::start(&dict, &app_rules(), P0, "기차");
+    assert!(is_accepted(&g.submit(P0, "차표")));
+    let view_says = g.state.match_view().unwrap().is_dead_end("표지");
+    let events = g.submit(P1, "표지");
+    assert!(matches!(
+        events.as_slice(),
+        [Event::WordAccepted { dead_end, .. }] if *dead_end == view_says && !dead_end
+    ));
+}

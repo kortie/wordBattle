@@ -131,6 +131,10 @@ pub struct DriverStats {
     pub ai_give_ups_no_candidate: u32,
     /// AI의 단어가 판정에서 거절된 횟수. **0이어야 한다**
     pub ai_rejected: u32,
+    /// 수락된 AI의 단어 가운데 한방단어(`word_accepted.dead_end`)의 수 (ADR-0063, `simulate` 출력용)
+    pub ai_dead_end_moves: u32,
+    /// AI가 한방단어를 낸 바로 뒤에 상대가 턴에 실패해 이 AI가 얻은 타격 수 (ADR-0063, `simulate` 출력용)
+    pub ai_dead_end_hits: u32,
 }
 
 impl DriverStats {
@@ -145,6 +149,10 @@ impl DriverStats {
                 .ai_give_ups_no_candidate
                 .saturating_add(other.ai_give_ups_no_candidate),
             ai_rejected: self.ai_rejected.saturating_add(other.ai_rejected),
+            ai_dead_end_moves: self
+                .ai_dead_end_moves
+                .saturating_add(other.ai_dead_end_moves),
+            ai_dead_end_hits: self.ai_dead_end_hits.saturating_add(other.ai_dead_end_hits),
         }
     }
 }
@@ -185,7 +193,7 @@ impl From<LookupError> for DriverError {
 ///     .into_iter()
 ///     .fold(FakeDictionary::new(), |dict, word| dict.with_start_word(word));
 /// let mut base = MatchConfig::new(7);
-/// base.rules.allow_dead_end_words = true; // 앱은 늘 한방단어 허용(ADR-0057) — AI는 그래도 한방단어를 내지 않는다
+/// base.rules.allow_dead_end_words = true; // 앱은 늘 한방단어 허용(ADR-0057) — 어려움 이하의 AI는 그래도 한방단어를 내지 않는다
 /// let seats = [
 ///     AiSeat { player: PlayerId::P0, level: AiLevel::Hard },
 ///     AiSeat { player: PlayerId::P1, level: AiLevel::Hard },
@@ -196,7 +204,7 @@ impl From<LookupError> for DriverError {
 /// let started = driver.apply(&dict, DriverCommand::StartMatch { config }).unwrap();
 /// assert!(matches!(started[0], Event::MatchStarted { .. }));
 ///
-/// // 클라이언트는 `tick`만 보낸다. 생각하는 시간(15초 미만)에 닿는 `tick`에서 AI의 수가 나온다.
+/// // 클라이언트는 `tick`만 보낸다. 생각하는 시간(15초 미만 — 제한시간 30초와 무관한 상한)에 닿는 `tick`에서 AI의 수가 나온다.
 /// let events = driver.apply(&dict, DriverCommand::Tick { elapsed_ms: 15_000 }).unwrap();
 /// assert!(matches!(events[0], Event::WordAccepted { .. } | Event::AttackHit { .. }));
 ///
@@ -217,6 +225,8 @@ pub struct MatchDriver {
     plan: Option<(PlayerId, AiPlan)>,
     /// 자리별 통계(이번 대결)
     stats: [DriverStats; 2],
+    /// 방금 한방단어를 내서 상대의 응답을 기다리는 AI 자리(타격이 나면 `ai_dead_end_hits`로 센다)
+    dead_end_by: Option<PlayerId>,
 }
 
 impl Default for MatchDriver {
@@ -239,6 +249,7 @@ impl MatchDriver {
             players: [None, None],
             plan: None,
             stats: [DriverStats::default(); 2],
+            dead_end_by: None,
         }
     }
 
@@ -323,6 +334,7 @@ impl MatchDriver {
         self.players = players;
         self.plan = None;
         self.stats = [DriverStats::default(); 2];
+        self.dead_end_by = None;
         self.plan_quietly(dict);
         Ok(events)
     }
@@ -342,6 +354,7 @@ impl MatchDriver {
             }]);
         }
         let events = self.game.apply(dict, command)?;
+        self.note_dead_end_hits(&events);
         self.plan_quietly(dict);
         Ok(events)
     }
@@ -352,6 +365,7 @@ impl MatchDriver {
         let Some(timer) = ai_turn else {
             // 사람의 차례이거나 대결 중이 아니다: 그대로 엔진에 준다(시간 초과로 차례가 AI에게 올 수 있다).
             let events = self.game.apply(dict, Command::Tick { elapsed_ms })?;
+            self.note_dead_end_hits(&events);
             self.plan_quietly(dict);
             return Ok(events);
         };
@@ -377,12 +391,14 @@ impl MatchDriver {
                 let events = self
                     .game
                     .apply(dict, Command::SubmitWord { player, word })?;
-                let accepted = events
-                    .iter()
-                    .any(|event| matches!(event, Event::WordAccepted { .. }));
-                if accepted {
+                let accepted = events.iter().find_map(|event| match event {
+                    Event::WordAccepted { dead_end, .. } => Some(*dead_end),
+                    _ => None,
+                });
+                if let Some(dead_end) = accepted {
                     let moved = DriverStats {
                         ai_moves: 1,
+                        ai_dead_end_moves: u32::from(dead_end),
                         ..DriverStats::default()
                     };
                     (events, moved)
@@ -414,9 +430,34 @@ impl MatchDriver {
         if let Some(slot) = self.stats.get_mut(player.index()) {
             *slot = slot.add(stats);
         }
+        self.note_dead_end_hits(&events);
         self.plan = None;
         self.plan_quietly(dict);
         Ok(events)
+    }
+
+    /// 이벤트를 보고 "한방단어 뒤의 타격"을 센다: AI가 한방단어를 내면 그 자리를 기억하고,
+    /// 다음 타격의 공격자가 그 자리면 `ai_dead_end_hits`를 하나 올린다. 다른 수락·타격이 나오면 잊는다.
+    fn note_dead_end_hits(&mut self, events: &[Event]) {
+        for event in events {
+            match event {
+                Event::WordAccepted {
+                    player, dead_end, ..
+                } => {
+                    self.dead_end_by = (*dead_end && self.is_ai(*player)).then_some(*player);
+                }
+                Event::AttackHit { attacker, .. } => {
+                    if self.dead_end_by == Some(*attacker) {
+                        if let Some(slot) = self.stats.get_mut(attacker.index()) {
+                            slot.ai_dead_end_hits = slot.ai_dead_end_hits.saturating_add(1);
+                        }
+                    }
+                    self.dead_end_by = None;
+                }
+                Event::MatchEnded { .. } | Event::RoundReset { .. } => self.dead_end_by = None,
+                _ => {}
+            }
+        }
     }
 
     /// 지금 차례가 AI 자리이고 계획이 없으면 세운다. 차례가 AI 자리가 아니면 계획을 지운다.

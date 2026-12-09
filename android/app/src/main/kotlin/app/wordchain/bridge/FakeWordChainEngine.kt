@@ -7,8 +7,8 @@ package app.wordchain.bridge
  *
  * ```
  * val engine = FakeWordChainEngine()
- *     .enqueue(TurnTimer(0, 20_000, 20_000), MatchStarted(0, "기차", listOf("차"), 3))
- *     .enqueue(TurnTimer(1, 20_000, 20_000), WordAccepted(0, "차표", listOf("표"), 1))
+ *     .enqueue(TurnTimer(0, 30_000, 30_000), MatchStarted(0, "기차", listOf("차"), 3))
+ *     .enqueue(TurnTimer(1, 30_000, 30_000), WordAccepted(0, "차표", listOf("표"), 1))
  * engine.apply(StartMatch(MatchConfig(seed = 42u)))
  * engine.apply(SubmitWord(0, "차표"))
  * ```
@@ -25,6 +25,9 @@ class FakeWordChainEngine : WordChainEngine {
 
     /** 아직 돌려주지 않은 응답 수. */
     val pending: Int get() = script.size
+
+    /** 경험치 요청([progressApply])에 답하는 대본. 응답은 여기에 넣는다(`fake.progress.enqueue(…)`). */
+    val progress: FakeProgressCalculator = FakeProgressCalculator()
 
     /** [close]가 불렸는가. */
     var isClosed: Boolean = false
@@ -71,6 +74,9 @@ class FakeWordChainEngine : WordChainEngine {
             ?: error("FakeWordChainEngine has no scripted response left for ${command::class.simpleName}")
         return next().also { lastTimer = it.timer }
     }
+
+    /** [progress]에 넣어 둔 응답을 돌려준다(닫은 뒤에도 — 실제 엔진처럼 상태와 상관없다). */
+    override fun progressApply(request: ProgressRequest): ProgressResponse = progress.progressApply(request)
 
     override fun close() {
         isClosed = true

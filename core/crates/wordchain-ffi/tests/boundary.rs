@@ -173,7 +173,7 @@ fn unknown_fields_are_ignored() {
     let engine = engine_in_match();
     let response = engine.apply(r#"{"type":"tick","elapsed_ms":1000,"future_field":[1,2,3]}"#);
     assert_eq!(response["ok"], true, "{response}");
-    assert_eq!(response["timer"]["remaining_ms"], 11000);
+    assert_eq!(response["timer"]["remaining_ms"], 21000);
 }
 
 #[test]
@@ -413,7 +413,7 @@ fn a_handle_can_move_to_another_thread() {
         // SAFETY: 살아 있는 핸들이고 이 스레드만 쓴다.
         let raw = unsafe { wc_engine_apply(handle.0, command.as_ptr()) };
         let response = parse(&take_string(raw));
-        assert_eq!(response["timer"]["remaining_ms"], 11000);
+        assert_eq!(response["timer"]["remaining_ms"], 21000);
         // SAFETY: 한 번만 해제한다.
         unsafe { wc_engine_free(handle.0) };
     })
@@ -606,7 +606,7 @@ fn real_dictionary_round_trip_through_the_c_functions() {
     let first = event["first_player"].as_u64().unwrap();
     assert_eq!(
         started["timer"],
-        json!({"player": first, "remaining_ms": 20000, "limit_ms": 20000})
+        json!({"player": first, "remaining_ms": 30000, "limit_ms": 30000})
     );
 
     // 사전에 없는 말은 거절되고 단어는 돌아오지 않는다.

@@ -1,4 +1,6 @@
-# FFI 계약 — Rust ↔ 클라이언트 (② 계약 단계. §1~§13은 확정본(ABI 2), §14는 ABI 3 초안)
+# FFI 계약 — Rust ↔ 클라이언트 (② 계약 단계. §1~§13은 확정본(ABI 2), §14는 ABI 3 승인본, §15는 ABI 3 → 4)
+
+> **2026-12-09 — ABI 4 승인(사용자, 추천안 전부 — ADR-0061~0064)**: `wc_abi_version()` = **`4`**. §14(ABI 3 초안)도 이때 **승인**으로 닫았다(`CLAUDE.md` §8.1의 게이트 ②). 변경은 **§15**에 모았다: `ai_players[].level`에 `"expert"`, `word_accepted.dead_end`, 상태 없는 C 함수 `wc_progress_apply`(JNI `nativeProgressApply`). 제한시간은 **30초**(코어 상수, ADR-0061 — ABI 불변)라 JSON 예시의 `limit_ms`는 `30000`이다.
 
 > **2026-12-07 — 먼저 읽을 것**: 클라이언트가 Unity에서 네이티브 Android(Kotlin)로 바뀌고 AI 상대·BLE 대결이 더해졌다(ADR-0041~0055, 2026-12-07 승인).
 > 그에 따른 계약 변경은 **§14 "ABI 3 계약 초안"** 에 있고 **상태는 제안이다(게이트 ② — 사용자 승인 대기, `ffi-bridge` 검토 전)**.
@@ -33,6 +35,8 @@
 ---
 
 ## 1. C 함수
+
+> **ABI 4(2026-12-09, ADR-0064)**: 아래 5개에 **여섯 번째 `wc_progress_apply`**(상태 없음, 엔진 핸들 불필요)가 더해진다 — §15.3.
 
 ### 1.1 시그니처 [제안]
 
@@ -184,7 +188,7 @@ pub struct WcEngine {
 성공:
 
 ```json
-{"ok":true,"events":[{"type":"word_accepted","player":0,"word":"차표","next_chars":["표"],"next_player":1}],"timer":{"player":1,"remaining_ms":20000,"limit_ms":20000}}
+{"ok":true,"events":[{"type":"word_accepted","player":0,"word":"차표","next_chars":["표"],"next_player":1,"dead_end":false}],"timer":{"player":1,"remaining_ms":30000,"limit_ms":30000}}
 ```
 
 오류(§6):
@@ -200,9 +204,9 @@ pub struct WcEngine {
 | `timer` | 명령을 적용한 **뒤**의 턴 타이머. 대결 중이 아니면 `null` |
 | `timer.player` | 지금 턴을 가진 플레이어 |
 | `timer.remaining_ms` | 그 턴의 남은 시간 |
-| `timer.limit_ms` | 턴 제한시간(항상 `20000` — ADR-0013). Unity는 이 값으로 시간 막대의 비율을 계산한다 |
+| `timer.limit_ms` | 턴 제한시간(항상 `30000` — ADR-0061, 이전 `20000`은 ADR-0013). Unity는 이 값으로 시간 막대의 비율을 계산한다 |
 
-`timer`를 두는 이유 [제안]: 제한시간은 설정 필드 없이 코어 상수이고(ADR-0013), Unity는 20초라는 숫자도
+`timer`를 두는 이유 [제안]: 제한시간은 설정 필드 없이 코어 상수이고(ADR-0061), 클라이언트는 30초라는 숫자도
 "어느 이벤트에서 시간이 0으로 돌아가는가"도 따로 갖지 않아야 한다(P1). 이벤트가 아니라 응답의 한 칸이므로
 `docs/game-rules.md` 예시 표의 이벤트 순서는 바뀌지 않는다.
 
@@ -290,7 +294,7 @@ public sealed class EngineResponse {
 | `rules.allow_opendict_only` | bool | 우리말샘에만 있는 일반어 허용. 화면 기본값 `true` [확정 ADR-0010, 이름은 제안] |
 | `seed` | 정수(u64) | 난수 seed. 같은 사전·설정·seed·명령 순서 → 같은 이벤트. Unity는 값을 쓰기만 한다(어느 이벤트에도 실리지 않는다) |
 
-- **제한시간 필드는 없다.** 20초는 코어 상수다(ADR-0013). 응답의 `timer.limit_ms`로 알 수 있다.
+- **제한시간 필드는 없다.** 30초는 코어 상수다(ADR-0061). 응답의 `timer.limit_ms`로 알 수 있다.
 - **플레이어 목록·닉네임 필드는 없다.** 플레이어는 항상 `0`과 `1`이다.
 - **기본 안전 프리셋 5종**(`profanity`, `sexual`, `violence`, `hate`, `substance`)은 **엔진이 항상 적용한다.**
   `banned_categories`에 적지 않아도 되고(적어도 된다), 이 계약에는 **끄는 방법이 없다.** [추천안 — §13의 1]
@@ -398,7 +402,7 @@ Unity의 표시 [확정 ADR-0027 — 2026-12-04]: 이 `match_ended`를 받으면
 ### 5.2 `word_accepted`
 
 ```json
-{"type":"word_accepted","player":0,"word":"능력","next_chars":["력","역"],"next_player":1}
+{"type":"word_accepted","player":0,"word":"능력","next_chars":["력","역"],"next_player":1,"dead_end":false}
 ```
 
 | 필드 | 뜻 |
@@ -407,6 +411,7 @@ Unity의 표시 [확정 ADR-0027 — 2026-12-04]: 이 `match_ended`를 받으면
 | `word` | 정규화된 표기 |
 | `next_chars` | 다음 단어의 허용 첫 글자 목록(1~3개). Unity는 계산하지 않고 이 값을 표시한다 |
 | `next_player` | 다음 턴을 가진 플레이어(항상 상대) |
+| `dead_end` | **(ABI 4, ADR-0063)** 이 단어의 끝글자 뒤로 이을 허용 단어가 없으면 `true`, 있으면 `false`. 이미 계산한 값의 표시이며 판정이 아니다. 아래 §15.2 |
 
 이름은 `next_chars`(복수형)다. `CLAUDE.md` §2.3 초안의 `next_char`에서 바꿨다 [제안].
 
@@ -538,7 +543,7 @@ Unity의 표시 [확정 ADR-0027 — 2026-12-04]: 이 `match_ended`를 받으면
 
 | 대안 | 평가 |
 |---|---|
-| **남은 5초 (채택)** | 20초의 4분의 1. 한 단어를 더 입력해 볼 수 있는 시간으로 보았다 |
+| **남은 5초 (채택)** | 한 단어를 더 입력해 볼 수 있는 시간으로 보았다(ADR-0061로 30초가 된 뒤에도 그대로 — 근거 문장의 "20초의 4분의 1"은 뺐다) |
 | 남은 10초 | 턴의 절반이 "경고 상태"가 되어 경고의 뜻이 약해진다 |
 | 경고 이벤트 없음(Unity가 `timer.remaining_ms`로 판단) | 이벤트가 하나 줄지만 "언제 경고하는가"라는 규칙 값이 Unity에 생긴다 |
 
@@ -634,43 +639,43 @@ Unity의 표시 [확정 ADR-0027 — 2026-12-04]: 이 `match_ended`를 받으면
 대결 시작:
 
 ```json
-{"ok":true,"events":[{"type":"match_started","first_player":0,"start_word":"기차","next_chars":["차"],"hits_to_win":3}],"timer":{"player":0,"remaining_ms":20000,"limit_ms":20000}}
+{"ok":true,"events":[{"type":"match_started","first_player":0,"start_word":"기차","next_chars":["차"],"hits_to_win":3}],"timer":{"player":0,"remaining_ms":30000,"limit_ms":30000}}
 ```
 
 시간만 흐름(이벤트 없음):
 
 ```json
-{"ok":true,"events":[],"timer":{"player":0,"remaining_ms":12000,"limit_ms":20000}}
+{"ok":true,"events":[],"timer":{"player":0,"remaining_ms":22000,"limit_ms":30000}}
 ```
 
 수락(두음법칙 후보 2개, 턴이 상대에게 넘어가고 타이머가 새로 시작):
 
 ```json
-{"ok":true,"events":[{"type":"word_accepted","player":0,"word":"능력","next_chars":["력","역"],"next_player":1}],"timer":{"player":1,"remaining_ms":20000,"limit_ms":20000}}
+{"ok":true,"events":[{"type":"word_accepted","player":0,"word":"능력","next_chars":["력","역"],"next_player":1,"dead_end":false}],"timer":{"player":1,"remaining_ms":30000,"limit_ms":30000}}
 ```
 
 거절(턴은 그대로, 타이머는 이어서 흐른다):
 
 ```json
-{"ok":true,"events":[{"type":"word_rejected","player":0,"reason":"wrong_start_char","word":"사과"}],"timer":{"player":0,"remaining_ms":9000,"limit_ms":20000}}
+{"ok":true,"events":[{"type":"word_rejected","player":0,"reason":"wrong_start_char","word":"사과"}],"timer":{"player":0,"remaining_ms":19000,"limit_ms":30000}}
 ```
 
 단어를 돌려주지 않는 거절:
 
 ```json
-{"ok":true,"events":[{"type":"word_rejected","player":1,"reason":"excluded_word_kind","word":null}],"timer":{"player":1,"remaining_ms":15500,"limit_ms":20000}}
+{"ok":true,"events":[{"type":"word_rejected","player":1,"reason":"excluded_word_kind","word":null}],"timer":{"player":1,"remaining_ms":25500,"limit_ms":30000}}
 ```
 
 차례가 아닌 입력(상태 불변):
 
 ```json
-{"ok":true,"events":[{"type":"command_ignored","player":0,"reason":"not_your_turn"}],"timer":{"player":1,"remaining_ms":15500,"limit_ms":20000}}
+{"ok":true,"events":[{"type":"command_ignored","player":0,"reason":"not_your_turn"}],"timer":{"player":1,"remaining_ms":25500,"limit_ms":30000}}
 ```
 
 시간 초과 → 타격 → 라운드 리셋(한 응답):
 
 ```json
-{"ok":true,"events":[{"type":"attack_hit","attacker":0,"defender":1,"hits":[1,0],"cause":"timeout"},{"type":"round_reset","round":2,"first_player":1,"start_word":"녹차","next_chars":["차"]}],"timer":{"player":1,"remaining_ms":20000,"limit_ms":20000}}
+{"ok":true,"events":[{"type":"attack_hit","attacker":0,"defender":1,"hits":[1,0],"cause":"timeout"},{"type":"round_reset","round":2,"first_player":1,"start_word":"녹차","next_chars":["차"]}],"timer":{"player":1,"remaining_ms":30000,"limit_ms":30000}}
 ```
 
 '모르겠어요' → 세 번째 타격 → 대결 종료(한 응답):
@@ -772,7 +777,7 @@ Unity의 표시 [확정 ADR-0027 — 2026-12-04]: 이 `match_ended`를 받으면
 
 ## 7. ABI 버전 규칙
 
-- `wc_abi_version()`은 정수 하나를 돌려준다. **이 계약은 `2`** 다(2026-12-04, ADR-0025로 `1`에서 올랐다 — 아래 변경 기록).
+- `wc_abi_version()`은 정수 하나를 돌려준다. **이 계약은 지금 `4`** 다(2026-12-09 — `2`는 ADR-0025, `3`은 ADR-0050, `4`는 ADR-0063·0064. 아래 변경 기록). 이 절의 나머지 "C#"·"Unity" 표현은 ABI 2 때의 것이고 Android에서는 Kotlin 브리지로 읽는다(§14.8).
   고칠 상수 두 곳: `wordchain-ffi`의 ABI 버전 상수(`wc_abi_version`이 돌려주는 값)와 C# `WordChainBridge`의 기대값 상수. 둘은 항상 같은 값이어야 한다.
 - Unity(`WordChainBridge`)는 자신이 기대하는 값을 상수로 갖고, 시작할 때 비교한다. **다르면 엔진을 만들지 않고** 오류 화면을 보인다
   (옛 플러그인이 `Plugins/`에 남은 경우를 잡는다).
@@ -788,7 +793,7 @@ Unity의 표시 [확정 ADR-0027 — 2026-12-04]: 이 `match_ended`를 받으면
 | 같은 명령에 대한 이벤트의 순서·뜻 변경, 판정 순서 변경 | **+1** | 필요 |
 | 응답·이벤트에 **필드 추가**(받는 쪽은 모르는 필드를 무시한다) | 그대로 | 문서 갱신 |
 | 명령에 **생략 가능한 필드 추가**(빠지면 이전과 같은 동작) | 그대로 | 문서 갱신 |
-| `message` 문구, 코어 상수 값(`TIMER_WARNING_MS`, `START_WORD_MIN_CONTINUATIONS`) | 그대로 | 값에 따라 ADR(ADR-0018) |
+| `message` 문구, 코어 상수 값(`TURN_TIME_MS`, `TIMER_WARNING_MS`, `START_WORD_MIN_CONTINUATIONS`) | 그대로 | 값에 따라 ADR(ADR-0018, ADR-0061) |
 | 오류 `code` 추가 | 그대로(C#은 모르는 코드를 일반 오류로 다룬다 — §2의 예외) | 문서 갱신 |
 
 **승인 뒤 변경 기록:**
@@ -797,6 +802,9 @@ Unity의 표시 [확정 ADR-0027 — 2026-12-04]: 이 `match_ended`를 받으면
 |---|---|---|---|
 | 2026-12-04 | `wrong_start_char`의 `word`가 `null`이 되는 경우가 늘었다(§5.3의 4번, ADR-0024) | **`1` 유지(예외)** | 위 표로는 "이벤트의 뜻 변경"이라 +1이다. 올리지 않은 이유: (1) 필드·형·enum 값·순서가 그대로이고 `word: null`은 ADR-0020부터 있던 값이라 C#은 고칠 것이 없다. (2) APK를 한 번도 빌드·배포하지 않았고 `.so`는 커밋하지 않으므로(ADR-0023), 버전 번호가 잡으려는 "옛 라이브러리와 새 C#의 어긋남"이 생길 배포물이 없다. **첫 APK를 기기에 배포한 뒤에는 이 예외를 쓰지 않는다**(같은 종류의 변경도 +1) |
 | 2026-12-04 | `reason`에 `dead_end_on_first_move` 추가 — 한방단어 허용 설정에서도 라운드의 첫 수가 한방단어이면 거절한다(§5.3, ADR-0025) | **`1` → `2`** (사용자 결정) | 위 표의 "기존 enum에 값 추가"(+1) 그대로다. architect는 첫 배포 전 예외로 `1` 유지를 권했으나 사용자가 `2`를 골랐다. ADR-0024 때와 달리 C#을 고쳐야 하는 변경이고, 개발 PC에 옛 `.so`가 남은 경우를 실행 초기에 잡는다 |
+| 2026-12-07 | `start_match.config.ai_players`, `command_ignored.reason`의 `ai_controlled`, `tick` 응답의 AI 수, JNI 함수 4개 (§14, ADR-0050·0043) | **`2` → `3`** | 위 표 |
+| 2026-12-09 | 코어 상수 `TURN_TIME_MS` 20_000 → 30_000 (ADR-0061) | **그대로** | 위 표의 "코어 상수 값" |
+| 2026-12-09 | `ai_players[].level`에 `"expert"`(ADR-0063), `word_accepted.dead_end` 필드(ADR-0063), C 함수 `wc_progress_apply`·JNI `nativeProgressApply` 추가(ADR-0064) (§15) | **`3` → `4`** | 위 표의 "enum 값 추가"·"C 함수 추가". 두 ADR을 한 배포에 실어 한 번만 올린다. 앱이 이미 빌드(1.1.0)돼 "첫 배포 전 예외"는 쓰지 않는다 |
 
 - **사전 DB의 형식 버전은 별개**다(`PRAGMA user_version` / `meta.schema_version`, `docs/dictionary-data.md` §9.2). 라이브러리가 열 때 확인한다(§9.4).
 - 네이티브 라이브러리와 C# 바인딩은 한 APK에 함께 들어가므로 버전이 어긋나는 것은 빌드 실수다. 버전 검사는 그 실수를 실행 초기에 드러내는 장치다.
@@ -1065,7 +1073,7 @@ Play 모드를 끝낸 뒤 다시 빌드한다.
 | 사전 복사 | Unity EditMode(임시 폴더) | 중단 뒤 다시 실행, 해시 불일치, manifest 변경. `http(s)` 주소를 넘기면 읽지 않고 실패하는지 |
 | 단어 비표시 | `wordchain-core`(테스트) | 금지 카테고리 단어·금지어·사전에 없는 말을 `wrong_start_char`·`not_noun`·`not_in_dictionary`로 거절할 때 `word`가 `null`인지(§5.3). **끈 종류의 명사(스위치 네 개 각각)와 인명 전용 표기를 `wrong_start_char`로 거절할 때 `null`인지, 스위치가 켜져 있으면 실리는지, 명사가 아닌 보통 말은 실리는지**(ADR-0024) |
 | 첫 수 규칙 | `wordchain-core`(테스트) | `docs/game-rules.md` 표 J: 허용 설정에서 첫 수의 한방단어 거절, 거절 뒤에도 첫 수, 수락 뒤 둘째 수는 수락, `round_reset` 뒤 다시 적용, 금지 설정에서는 `dead_end_word`, 허용 설정에서는 `dead_end_on_first_move`(ADR-0025) |
-| ABI 버전 | `wordchain-ffi`, Unity EditMode | `wc_abi_version()`이 `2`이고 C#의 기대값도 `2`인지 |
+| ABI 버전 | `wordchain-ffi`, Kotlin(JVM) | `wc_abi_version()`이 `4`(ADR-0063·0064)이고 Kotlin의 기대값도 `4`인지 (이전 Unity 시험은 `2`) |
 | 가짜 엔진 | Unity EditMode | `FakeWordChainEngine`이 같은 JSON 예시로 화면 테스트를 돌린다 |
 
 비교는 문자열이 아니라 **JSON 값**으로 한다(공백·키 순서는 계약이 아니다).
@@ -1211,9 +1219,9 @@ r29 관련 빌드 확인 등). 확인 결과가 계약을 바꾸게 되면 §7�
 
 ---
 
-## 14. ABI 3 계약 초안 — AI 상대, JNI, 근접 대결 메시지 [제안 — 게이트 ② 사용자 승인 대기]
+## 14. ABI 3 계약 — AI 상대, JNI, 근접 대결 메시지 [**승인 — 2026-12-09, 사용자(ABI 4 추천안과 함께). 게이트 ② 닫힘.** ABI 상수는 §15로 `4`]
 
-> 상태: **제안(2026-12-07, architect 작성). `ffi-bridge` 검토 전, 사용자 승인 전.**
+> 상태: **승인(2026-12-09).** 이전: 제안(2026-12-07, architect 작성, `ffi-bridge` 검토 전). 아래 본문의 "ABI 3"·"제안"·"사용자 승인 대기" 표현은 작성 때의 것이고, ABI 상수와 JNI 함수 수는 §15가 우선한다.
 > 근거가 되는 결정은 승인됐다(ADR-0041~0055, 2026-12-07). 이 절은 그 결정을 **JSON·시그니처·메시지 형식**으로 옮긴 것이고, 옮기면서 architect가 정한 세부는 §14.10에 결정 항목으로 모았다.
 > 이 절이 승인되기 전에는 이 절을 보고 구현하지 않는다. 시그니처 스텁(`todo!()`)까지만 만든다(`rust-core`, `ffi-bridge`).
 > 이 절의 Rust·Kotlin 코드 블록은 **시그니처 명세**다. 비공개 필드와 내부 구조는 구현자가 정한다.
@@ -1226,6 +1234,7 @@ r29 관련 빌드 확인 등). 확인 결과가 계약을 바꾸게 되면 §7�
 | C 함수 5개(`wc_*`, §1) | — | **그대로**(이름·시그니처·소유권). 부르는 쪽이 C#이 아니라 `wordchain-jni`다 | ADR-0043 |
 | 응답 형태·`timer`(§3), 오류 `code`(§6) | — | **그대로** | — |
 | `start_match.config` (§4.1) | 모든 필드 필수 | 생략 가능한 **`ai_players`** 가 더해진다(§14.2). 나머지 필드는 그대로 필수 | ADR-0050 |
+| (ABI 4 — §15) | — | 상수 `4`, `"expert"`, `word_accepted.dead_end`, C 함수 6개·JNI 함수 5개(`wc_progress_apply`) | ADR-0063·0064 |
 | `submit_word`·`give_up_turn`·`forfeit`·`tick` (§4.2~§4.5) | — | 모양 그대로. `tick`의 응답에 **AI의 수**가 실릴 수 있다(§14.4) | ADR-0050 |
 | 이벤트(§5) | — | 모양 그대로. `command_ignored.reason`에 **`ai_controlled`** 가 더해진다(§14.3). 거절 사유는 11종 그대로 | ADR-0050 |
 | `rules.allow_dead_end_words` | 화면 기본값 허용 | 필드는 그대로. **Android 클라이언트는 늘 `true`를 보낸다**(§14.2 — 첫 수만 `dead_end_on_first_move`로 막힌다). 이전 초안의 "늘 `false`"(ADR-0049)는 대체됐다 | **ADR-0057** |
@@ -1269,7 +1278,7 @@ r29 관련 빌드 확인 등). 확인 결과가 계약을 바꾸게 되면 §7�
 |---|---|---|
 | `ai_players` | 배열, **생략 가능** | AI가 앉는 자리. 없거나 `[]`이면 두 자리 모두 바깥 명령으로 둔다(ABI 2와 같은 동작) |
 | `ai_players[].player` | `0` \| `1` | AI의 자리 |
-| `ai_players[].level` | `"easy"` \| `"normal"` \| `"hard"` | 난이도. 조절값은 JSON에 없다 — `wordchain-ai`의 표에만 있다(`architecture.md` §12.11.3) |
+| `ai_players[].level` | `"easy"` \| `"normal"` \| `"hard"` \| **`"expert"`**(ABI 4, ADR-0063) | 난이도. 조절값은 JSON에 없다 — `wordchain-ai`의 표에만 있다(`architecture.md` §12.11.3) |
 
 규칙:
 
@@ -1317,13 +1326,13 @@ r29 관련 빌드 확인 등). 확인 결과가 계약을 바꾸게 되면 §7�
 클라이언트는 AI를 위해 새 명령을 보내지 않는다. 지금처럼 `tick`만 보내고, AI가 둔 수는 **그 `tick`의 응답에 기존 이벤트로** 실린다.
 
 ```json
-{"ok":true,"events":[{"type":"word_accepted","player":1,"word":"차표","next_chars":["표"],"next_player":0}],"timer":{"player":0,"remaining_ms":20000,"limit_ms":20000}}
+{"ok":true,"events":[{"type":"word_accepted","player":1,"word":"차표","next_chars":["표"],"next_player":0,"dead_end":false}],"timer":{"player":0,"remaining_ms":30000,"limit_ms":30000}}
 ```
 
 AI가 포기한 `tick`의 응답(이벤트 순서는 사람이 `give_up_turn`을 보냈을 때와 같다 — §4.3, §5.5~§5.7):
 
 ```json
-{"ok":true,"events":[{"type":"attack_hit","attacker":0,"defender":1,"hits":[1,0],"cause":"gave_up"},{"type":"round_reset","start_word":"나무","next_chars":["무"],"first_player":1,"round":2}],"timer":{"player":1,"remaining_ms":20000,"limit_ms":20000}}
+{"ok":true,"events":[{"type":"attack_hit","attacker":0,"defender":1,"hits":[1,0],"cause":"gave_up"},{"type":"round_reset","start_word":"나무","next_chars":["무"],"first_player":1,"round":2}],"timer":{"player":1,"remaining_ms":30000,"limit_ms":30000}}
 ```
 
 > ⚠️ 확인 필요: 위 두 예시의 필드 구성은 §5의 승인된 이벤트 모양을 옮겨 적은 것이다. `ffi-bridge`가 §5.2·§5.5·§5.6의 예시와 글자 단위로 맞춰 본 뒤 계약 시험의 기대값으로 쓴다(어긋나면 §5가 맞고 이 예시를 고친다).
@@ -1339,7 +1348,7 @@ AI가 포기한 `tick`의 응답(이벤트 순서는 사람이 `give_up_turn`을
 | 규칙 | 내용 |
 |---|---|
 | 계획을 세우는 때 | 차례가 AI 자리로 넘어온 순간(`match_started`·`word_accepted`·`round_reset`의 결과로). 계획 = 생각하는 시간 + 낼 단어 또는 포기. 같은 seed·설정·명령 순서 → 같은 계획 |
-| 20초 | `think_ms` < 15,000이다. AI 차례에는 **`timer_warning`이 나오지 않고 시간 초과도 없다**(남은 시간이 5초 이하로 내려가기 전에 둔다). 못 이으면 포기한다(`cause: "gave_up"`) |
+| 30초 | `think_ms` < 15,000이다(값 그대로 — ADR-0061). AI 차례에는 **`timer_warning`이 나오지 않고 시간 초과도 없다**(남은 시간이 5초 이하로 내려가기 전에 둔다). 못 이으면 포기한다(`cause: "gave_up"`) |
 | 포기의 까닭 | 확률로 포기했는지 낼 단어가 없었는지는 **응답에 싣지 않는다**(Rust 안의 통계에만 — `simulate`용). 화면은 둘을 구분하지 않는다 |
 | AI의 단어가 거절되면 | 일어나면 안 되는 일이다(AI는 낼 수 있는 단어만 고른다). 일어나면 운전기가 바로 `GiveUpTurn`을 주고, **`word_rejected`는 응답에 싣지 않는다**. 운전기의 통계에 센다 — 시험·`simulate`는 이 수가 0인지 본다 |
 | `timer` | AI 차례에도 평소처럼 실린다(`player`가 AI 자리). 클라이언트가 AI 차례에 남은 시간을 보일지는 화면의 몫이다 |
@@ -1360,6 +1369,8 @@ impl GameState {
 pub struct MatchView<'a> { /* 비공개 */ }
 
 impl<'a> MatchView<'a> {
+    /// (ABI 4, ADR-0063) 지금 차례의 제출이 이 라운드의 첫 수인가(그 라운드에서 아직 수락된 단어가 없다 — ADR-0025의 정의 그대로).
+    pub fn is_first_move_of_round(&self) -> bool;
     /// 지금 단어를 내야 하는 자리. 연출이 아니라 상태 기준이다.
     pub fn turn_player(&self) -> PlayerId;
     /// 지금 허용되는 첫 글자(직전 이벤트의 next_chars와 같은 값·같은 순서).
@@ -1396,7 +1407,7 @@ pub enum IgnoreReason { NotYourTurn, NoMatchInProgress, AiControlled }
 ```rust
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum AiLevel { Easy, Normal, Hard }
+pub enum AiLevel { Easy, Normal, Hard, Expert }   // Expert: ABI 4, ADR-0063. JSON 값 "expert"
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1416,6 +1427,7 @@ pub struct AiParams {
     pub give_up_permille: u16,        // 차례마다 포기할 확률(천분율 — 부동소수를 쓰지 않는다)
     pub think_ms_min: u32,
     pub think_ms_max: u32,            // 15_000 미만
+    pub dead_end_permille: u16,       // ABI 4(ADR-0063): 첫 수가 아닌 차례에 한방단어 후보를 고를 확률. 0이면 내지 않는다
 }
 
 impl AiParams {
@@ -1465,6 +1477,7 @@ pub struct DriverStats {
     pub ai_give_ups_by_chance: u32,
     pub ai_give_ups_no_candidate: u32,
     pub ai_rejected: u32,             // 0이어야 한다
+    pub ai_dead_end_moves: u32,       // ABI 4(ADR-0063): AI가 낸 한방단어 수(simulate 출력용)
 }
 
 /// GameState와 자리별 AI를 든다. wordchain-ffi의 엔진 핸들과 wordchain-cli가 쓴다.
@@ -1496,6 +1509,8 @@ internal object NativeEngine {
     external fun nativeEngineNew(dictDbPathUtf8: ByteArray, outError: Array<ByteArray?>): Long
     external fun nativeEngineApply(handle: Long, commandJsonUtf8: ByteArray): ByteArray?
     external fun nativeEngineFree(handle: Long)
+    // ABI 4(ADR-0064): 상태 없음, 핸들 불필요. 항상 non-NULL에 가깝게 응답 JSON을 돌려준다(§15.3)
+    external fun nativeProgressApply(requestJsonUtf8: ByteArray): ByteArray?
 }
 
 interface WordChainEngine : AutoCloseable {
@@ -1545,7 +1560,7 @@ pub extern "system" fn Java_<PKG>_bridge_NativeEngine_nativeEngineFree(
 6. 핸들의 소유권: `nativeEngineNew`로 받은 핸들은 `nativeEngineFree`로 **정확히 한 번** 해제한다. 해제한 핸들·`0`·남의 값으로 `nativeEngineApply`를 부르는 것은 계약 위반이다(§1.2와 같다). Kotlin의 `WordChainEngine` 구현이 `close()` 뒤의 호출을 막는다(핸들을 0으로 바꾸고 예외).
 7. 스레드: 한 핸들의 호출은 겹치지 않는다(§8). Kotlin 브리지가 한 실행 흐름(단일 스레드 디스패처 또는 뮤텍스)으로 줄 세운다. `JNIEnv`를 저장하지 않는다.
 8. `wordchain-jni`는 로그를 쓰지 않는다(logcat에 단어·금지어가 남지 않게). 판정·JSON 해석·기본값을 두지 않는다.
-9. ABI 확인: 앱이 켜지면 `System.loadLibrary("wordchain_jni")` → `nativeAbiVersion()`을 기대값 `3`과 견준다. 다르거나 `UnsatisfiedLinkError`이면 엔진을 만들지 않고 "앱을 다시 설치해 주세요" 안내(§7의 ABI 불일치 경로)로 간다.
+9. ABI 확인: 앱이 켜지면 `System.loadLibrary("wordchain_jni")` → `nativeAbiVersion()`을 기대값 `4`와 견준다. 다르거나 `UnsatisfiedLinkError`이면 엔진을 만들지 않고 "앱을 다시 설치해 주세요" 안내(§7의 ABI 불일치 경로)로 간다.
 10. **JNI 함수의 이름·인자·반환이 바뀌면 ABI를 +1 한다**(§7의 규칙에 JNI 함수 4개가 들어온다).
 
 > **정해졌다(2026-12-07, ADR-0059)**: 코드 이름공간 `<PKG>` = **`app.wordchain`**(JNI 이름으로는 `app_wordchain` — 함수는 `Java_app_wordchain_bridge_NativeEngine_*`), `applicationId` = **`com.juanstudio.wordchainbattle`**. 둘은 다르고, 앱 식별자를 바꿔도 JNI 함수 이름·ABI는 그대로다. 아래는 정해지기 전의 글이다.
@@ -1588,7 +1603,7 @@ pub extern "system" fn Java_<PKG>_bridge_NativeEngine_nativeEngineFree(
   "v": 1, "seq": 41, "phase": "playing", "you": 1,
   "hits": [1, 0], "hits_to_win": 3, "round": 2,
   "turn": 7, "turn_player": 1, "next_chars": ["표"],
-  "timer": {"remaining_ms": 15500, "limit_ms": 20000, "warning": false},
+  "timer": {"remaining_ms": 25500, "limit_ms": 30000, "warning": false},
   "log_from": 3,
   "log": [
     {"k": "round", "n": 2},
@@ -1611,7 +1626,7 @@ pub extern "system" fn Java_<PKG>_bridge_NativeEngine_nativeEngineFree(
 | `turn` | 차례 번호. **세션 동안 단조 증가**(차례가 바뀔 때마다 +1, 판이 바뀌거나 다시 하기를 해도 0으로 돌아가지 않는다) |
 | `turn_player`, `next_chars` | 엔진 값 그대로. 받은 기기는 계산하지 않는다 |
 | `timer` | `null`이면 숨김. `remaining_ms`는 view를 만든 순간의 호스트 값 — 받은 기기는 다음 view까지 **표시용으로만** 줄여 보인다(판정 아님). `warning`은 남은 5초 이하 |
-| `log_from`, `log` | 채팅 기록의 끝부분. `log_from`은 `log[0]`의 전체 기록에서의 번호(받은 쪽이 이어 붙인다). 항목: `{"k":"start","w"}`(시작 단어), `{"k":"word","p","w"}`(수락된 단어), `{"k":"hit","a","d","c"}`(타격 — `c`는 `"timeout"` \| `"gave_up"`), `{"k":"round","n"}`(판 구분) |
+| `log_from`, `log` | 채팅 기록의 끝부분. `log_from`은 `log[0]`의 전체 기록에서의 번호(받은 쪽이 이어 붙인다). 항목: `{"k":"start","w"}`(시작 단어), `{"k":"word","p","w"}`(수락된 단어. **ABI 4**: 한방단어이면 `"d":true`가 더해진다 — 없으면 `false`. 모르는 필드는 무시하므로 `v`는 1 그대로, ADR-0063), `{"k":"hit","a","d","c"}`(타격 — `c`는 `"timeout"` \| `"gave_up"`), `{"k":"round","n"}`(판 구분) |
 | `notice` | 받는 사람에게만 보일 안내 하나 또는 `null`. `kind`: `"rejected"`(거절 — `reason`은 §5.3의 11종, `word`는 **엔진의 `word_rejected.word` 그대로**: `null`이면 `null`) \| `"not_your_turn"`. `id`가 바뀌면 새 안내다 |
 | `end` | `null` 또는 `{"reason": "hits_reached" \| "forfeit" \| "no_start_word" \| "disconnected", "winner": 0 \| 1 \| null}`. **`winner`는 `hits_reached`일 때만 값이 있고 그 밖에는 `null`**(승자를 표시하지 않는 종료 — ADR-0027·0052) |
 | `rematch` | 자리별 "한 번 더" 준비 여부 |
@@ -1619,7 +1634,7 @@ pub extern "system" fn Java_<PKG>_bridge_NativeEngine_nativeEngineFree(
 | 규칙 | 내용 |
 |---|---|
 | 거절·차례 안내 | **낸 사람의 view에만** 싣는다. 상대의 view에는 그 거절의 흔적이 없다(`notice`는 `null` 그대로) |
-| 싣지 않는 것 | 금지어 목록, 설정(금지 카테고리·종류 스위치), seed, 기기 이름, 자유 글. 숨김 사유로 거절된 단어는 엔진이 `null`로 주므로 어느 메시지에도 실리지 않는다 |
+| 싣지 않는 것 | 금지어 목록, 설정(금지 카테고리·종류 스위치), seed, 기기 이름, 자유 글, **고친 이름(ADR-0062), 레벨·경험치·받은 경험치(ADR-0064)**. 숨김 사유로 거절된 단어는 엔진이 `null`로 주므로 어느 메시지에도 실리지 않는다 |
 | 보내는 때 | 상태가 바뀔 때마다 + 차례 중 2초마다(ADR-0052) |
 | 크기 | 고정 부분(안내 포함) 약 600바이트 이하. `log`는 **최신 항목부터 거꾸로 담아 24개 또는 직렬화한 전체가 3,800바이트를 넘기 직전까지**. 가장 최신 항목 하나는 늘 들어간다(단어 상한 40 단위 → 항목 하나 최대 약 280바이트). 보내기 전에 바이트 수를 재고 넘으면 `log`를 더 줄인다 |
 | 받는 쪽 | 자기 기록에 `log_from`으로 이어 붙인다. 번호가 이어지지 않으면(놓친 구간) 받은 것부터 다시 시작하고 그 앞은 "이전 기록"으로 남긴다 — 판정에 영향 없다 |
@@ -1635,7 +1650,7 @@ pub extern "system" fn Java_<PKG>_bridge_NativeEngine_nativeEngineFree(
 - `match_ended`는 `reason`이 `hits_reached`가 아니면 **`winner`를 `null`로 바꿔 보낸다**(§14.10의 5 — ADR-0052의 "그대로 보낸다"에서 벗어나는 곳).
 - event는 놓쳐도 된다. 화면의 사실은 view가 정하고 event는 연출(풍선 터짐 등)의 방아쇠일 뿐이다. 받은 `seq`보다 이미 더 큰 view를 받았으면 연출을 건너뛴다.
 
-**(4) 이름** [ADR-0056으로 바뀜 — 이전: 목록 번호 `n0`~`n7`]: 라이브러리의 표시 이름에 **무작위로 만든 이름의 동물 번호와 4자리 숫자만** 싣는다 — 형식 `a<동물 번호>-<숫자 4자리>`(예: `a6-1234`, 정규식 `^a(0|[1-9][0-9]?)-[0-9]{4}$`, 동물 번호는 목록 길이 미만). **아이가 고친 이름은 싣지 않는다**(고쳤어도 만든 이름의 번호와 숫자를 보낸다). 받은 쪽은 자기 동물 목록에서 번호로 찾아 "동물 이름 + 숫자"로 그린다. 형식이 틀리거나 번호가 범위 밖이면 그 글을 그리지 않고 "친구"로 보인다(ADR-0052의 방식 그대로). 동물 목록은 순서를 바꾸지 않고 끝에만 더한다(앱 버전이 달라도 같은 번호가 같은 동물이다).
+**(4) 이름** [ADR-0056으로 바뀜 — 이전: 목록 번호 `n0`~`n7`]: 라이브러리의 표시 이름에 **기기에 저장된 무작위 이름(ADR-0062 — "새 이름 받기" 전까지 같다)의 동물 번호와 4자리 숫자만** 싣는다 — 형식 `a<동물 번호>-<숫자 4자리>`(예: `a6-1234`, 정규식 `^a(0|[1-9][0-9]?)-[0-9]{4}$`, 동물 번호는 목록 길이 미만). **아이가 고친 이름은 싣지 않는다**(고쳤어도 만든 이름의 번호와 숫자를 보낸다). 받은 쪽은 자기 동물 목록에서 번호로 찾아 "동물 이름 + 숫자"로 그린다. 형식이 틀리거나 번호가 범위 밖이면 그 글을 그리지 않고 "친구"로 보인다(ADR-0052의 방식 그대로). 동물 목록은 순서를 바꾸지 않고 끝에만 더한다(앱 버전이 달라도 같은 번호가 같은 동물이다).
 
 > 형식(`a…-….`)은 architect 제안이다 — `android-client`의 구현과 다르면 이 줄을 구현에 맞추되 "번호와 숫자만, 받은 글을 그대로 그리지 않는다"는 지킨다.
 
@@ -1696,3 +1711,117 @@ pub extern "system" fn Java_<PKG>_bridge_NativeEngine_nativeEngineFree(
 
 `ffi-bridge` 검토 요청: §14.5의 `flatten` 확인, §14.6의 형 이름과 `<PKG>` 표기, NUL 처리의 자리(JNI 층 / Kotlin 층), `wc_*` 기호의 노출, 호스트 `.so` 시험 가능 여부, 3번(생략 가능).
 `rust-core` 검토 요청: §14.5의 `MatchView`가 AI 조건 10가지(`architecture.md` §12.11.3)를 core 판정의 재구현 없이 확인하는 데 충분한지, `is_dead_end`의 비용.
+
+> **2026-12-09 — 위 §14.10의 항목은 모두 승인된 상태로 읽는다**(사용자 승인, ABI 4 추천안과 함께). `ffi-bridge` 검토 요청 중 남은 것(`flatten`·형 이름·호스트 `.so` 시험)은 구현 단계의 확인으로 넘긴다.
+
+---
+
+## 15. ABI 3 → 4 — 전문가 난이도, 한방단어 표시, 경험치 계산 [승인 2026-12-09 — ADR-0063·0064. 제한시간 30초는 ADR-0061, ABI 불변]
+
+### 15.1 바뀌는 것 한눈에
+
+| 주제 | ABI 3 | ABI 4 | 근거 |
+|---|---|---|---|
+| ABI 상수 | `3` | **`4`** (`wc_abi_version()`, Kotlin `EXPECTED_ABI_VERSION`) | ADR-0063·0064 |
+| `ai_players[].level` | `"easy"`·`"normal"`·`"hard"` | + **`"expert"`** (모르는 값은 `invalid_command` 그대로) | ADR-0063 |
+| `word_accepted` | `player, word, next_chars, next_player` | + **`dead_end`**(bool) | ADR-0063 남은 결정 3 |
+| C 함수 | 5개 | **6개**: + `wc_progress_apply` | ADR-0064 |
+| JNI 함수 | 4개 | **5개**: + `nativeProgressApply` | ADR-0064 |
+| core 읽기 전용 조회 | — | `MatchView::is_first_move_of_round()` | ADR-0063 |
+| `timer.limit_ms` | 20000 | **30000**(코어 상수, ABI 불변 — ADR-0061) | ADR-0061 |
+| 명령·이벤트 그 밖, 오류 `code`, BLE `gameVersion` | — | **그대로** | — |
+
+### 15.2 `"expert"`와 `word_accepted.dead_end`
+
+```json
+{"type":"start_match","config":{"battle_mode":"tank","hits_to_win":3,"banned_words":[],"banned_categories":["metal"],"rules":{"dueum_forward":true,"dueum_reverse":false,"allow_dead_end_words":true,"allow_dialect":true,"allow_north_korean":true,"allow_archaic":true,"allow_opendict_only":true},"seed":42,"ai_players":[{"player":1,"level":"expert"}]}}
+```
+
+```json
+{"type":"word_accepted","player":1,"word":"알루미늄","next_chars":["늄","윰"],"next_player":0,"dead_end":true}
+```
+
+| 규칙 | 내용 |
+|---|---|
+| `dead_end` | 수락된 단어의 `next_chars` 어느 글자로도 시작하는 **허용 단어**가 0개이면 `true`. 사전 + 이번 대결의 필터 기준이고 이미 쓴 단어는 빼지 않는다(§5의 한방단어 정의와 같다). 판정이 아니다 — 거절 사유·턴 흐름에 영향이 없다 |
+| 항상 존재 | 사람의 단어·AI의 단어 모두 `word_accepted`에 싣는다. 옛 라이브러리(ABI 3)의 응답에는 없으므로 Kotlin은 ABI가 `4`일 때만 읽는다 |
+| 전문가의 규칙 | 전문가 AI가 첫 수가 아닌 차례에 `dead_end_permille` 확률로 한방단어를 낸다(조절값은 JSON에 없다 — `wordchain-ai` 표). 첫 수에는 내지 않는다(`DeadEndOnFirstMove`가 나오면 `ai_rejected`에 센다 — 0이어야 한다) |
+| BLE view | 기록의 `word` 항목에 `"d":true`(한방단어일 때만). `v` 1 그대로 |
+
+시그니처(§14.5에 이미 옮김, 스텁은 `rust-core`): `MatchView::is_first_move_of_round`, `AiLevel::Expert`, `AiParams::dead_end_permille`, `DriverStats::ai_dead_end_moves`. `AiLevel::ALL`은 넷, 순서 쉬움 < 보통 < 어려움 < 전문가.
+
+### 15.3 `wc_progress_apply` / `nativeProgressApply` — 경험치와 레벨 (ADR-0064)
+
+```c
+/* 상태 없음 — 엔진 핸들이 필요 없다. 항상 non-NULL, 호출자가 wc_string_free. 패닉은 catch_unwind로 internal_error JSON */
+char* wc_progress_apply(const char* request_json_utf8);
+```
+
+```kotlin
+internal object NativeEngine {
+    // … 지금 넷 그대로 …
+    external fun nativeProgressApply(requestJsonUtf8: ByteArray): ByteArray?
+}
+```
+
+Rust(`wordchain-progress` — 시계·난수·파일 I/O·외부 의존성 없음, `#![forbid(unsafe_code)]`). 스텁은 `rust-core`(크레이트)·`ffi-bridge`(C·JNI 함수)가 만든다:
+
+```rust
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Opponent { AiEasy, AiNormal, AiHard, AiExpert, Nearby }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum EndKind { HitsReached, Forfeit, NoStartWord, Disconnected }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct MatchResult { pub opponent: Opponent, pub end: EndKind, pub won: bool, pub accepted_words: u32 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Progress { pub total_xp: u32, pub level: u8, pub level_xp: u32, pub level_xp_needed: u32, pub max_level: bool }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Applied { pub gained: u32, pub leveled_up: bool, pub progress: Progress }
+pub const MAX_LEVEL: u8 = 99;
+pub const MAX_TOTAL_XP: u32 = 1_000_000;
+/// 누적 경험치 → 레벨과 막대 값. 예: 120 → 레벨 3, 20 / 80.
+pub fn progress_of(total_xp: u32) -> Progress;
+/// 대결 결과 하나를 더한다. 예: 120 + (어려움에게 승리, 낱말 6개 = 35 + 12) → 167.
+pub fn apply_result(total_xp: u32, result: MatchResult) -> Applied;
+```
+
+요청 → 응답 (계약 시험의 입력 — 글자 그대로 읽고 쓴다). `result`가 `null`이면 "지금 레벨만":
+
+```json
+{"total_xp":120,"result":{"opponent":"ai_hard","end":"hits_reached","won":true,"accepted_words":6}}
+```
+```json
+{"ok":true,"gained":47,"leveled_up":false,"total_xp":167,"level":3,"level_xp":67,"level_xp_needed":80,"max_level":false}
+```
+```json
+{"total_xp":167,"result":null}
+```
+```json
+{"ok":true,"gained":0,"leveled_up":false,"total_xp":167,"level":3,"level_xp":67,"level_xp_needed":80,"max_level":false}
+```
+
+| 규칙 | 내용 |
+|---|---|
+| `opponent` | `"ai_easy"` \| `"ai_normal"` \| `"ai_hard"` \| `"ai_expert"` \| `"nearby"`. 모르는 값 → `ok:false`, `code:"invalid_command"` |
+| `end` | `"hits_reached"` \| `"forfeit"` \| `"no_start_word"` \| `"disconnected"`. `hits_reached`가 아니면 `gained`는 0 |
+| `total_xp` | 0 이상 정수. `MAX_TOTAL_XP`를 넘으면 잘라서 계산(오류 아님). 음수·정수 아님 → `invalid_command` |
+| `accepted_words` | 0 이상 정수. 10을 넘으면 10으로 센다 |
+| 오류 형태 | §6 그대로. 패닉 → `internal_error`, NUL이 든 입력 → `invalid_command`(JNI 규칙 3 그대로) |
+| 단어 | 요청·응답 어디에도 단어가 없다. 로그에 쓰지 않는다 |
+| 상태 | Rust는 저장하지 않는다. Kotlin이 누적값을 넘기고 돌려받는다 |
+
+수치(승리 점수, 낱말 점수 = 수락 단어 × 2 최대 20, 곡선 `need(n) = min(40 + 20(n−1), 400)`, 최고 레벨 99)와 시험 표는 `docs/game-rules.md` §13의 표 R이다.
+
+### 15.4 기호 목록·시험 (§14.9에서 바뀌는 것)
+
+- `libwordchain_ffi`가 내보내는 기호: `wc_*` **여섯 개**. `scripts/build-native.sh`의 기대 목록에 `wc_progress_apply`를 더한다(`ffi-bridge`).
+- 시험(추가): `abi_version_is_4`; `"expert"`가 든 `start_match` 예시와 ABI 3 예시의 회귀; `word_accepted.dead_end` 예시(위); 위 JSON 예시 넷을 글자 그대로 읽고 쓴다; 모르는 `opponent`·음수 → `invalid_command`; NULL·잘못된 UTF-8·패닉 경로; `nativeProgressApply` 왕복(호스트 `.so`)·NUL 입력; 어떤 BLE 메시지에도 레벨·경험치·고친 이름이 없다; `limit_ms` 예시 전부 `30000`.
+
+### 15.5 사용자 결정 (2026-12-09 — 모두 추천안으로 승인)
+
+| # | 항목 | 결정 |
+|---|---|---|
+| 1 | ABI | `4` 한 번(ADR-0063·0064) |
+| 2 | `word_accepted.dead_end` | 넣는다. Kotlin은 ABI `4`일 때만 읽는다 |
+| 3 | 경험치 계산 위치 | Rust `wordchain-progress` + `wc_progress_apply` |
+| 4 | BLE | 레벨·경험치·고친 이름을 보내지 않는다. `gameVersion` 1 |

@@ -8,10 +8,10 @@
 //! 판정·JSON 해석·기본값은 없다. 일은 모두 `wordchain-ffi`의 C 함수(`wc_*`)가 한다.
 //! 로그를 쓰지 않는다(logcat에 단어·금지어가 남지 않게 — §14.6의 8).
 //!
-//! 내보내는 JNI 함수는 네 개다(Kotlin `app.wordchain.bridge.NativeEngine`):
-//! `nativeAbiVersion`, `nativeEngineNew`, `nativeEngineApply`, `nativeEngineFree`.
+//! 내보내는 JNI 함수는 다섯 개다(Kotlin `app.wordchain.bridge.NativeEngine`):
+//! `nativeAbiVersion`, `nativeEngineNew`, `nativeEngineApply`, `nativeEngineFree`, `nativeProgressApply`(§15.3).
 //!
-//! 구조: JNI를 모르는 부분([`engine_new`], [`engine_apply`], [`engine_free`])과 JNI 번역(`Java_…` 함수)을 나눴다.
+//! 구조: JNI를 모르는 부분([`engine_new`], [`engine_apply`], [`engine_free`], [`progress_apply`])과 JNI 번역(`Java_…` 함수)을 나눴다.
 //! 앞의 것은 JVM 없이 `cargo test`로 시험한다. 뒤의 것은 호스트용 `.so`를 JVM 단위 시험이 불러 시험한다.
 //!
 //! `unsafe`를 쓰는 크레이트는 작업 공간에서 `wordchain-ffi`와 이것 둘뿐이다. 모든 `unsafe` 블록에 `// SAFETY:` 주석을 단다.
@@ -30,7 +30,8 @@ use jni::objects::{JByteArray, JObject, JObjectArray};
 use jni::sys::{jbyteArray, jint, jlong};
 use jni::{Env, EnvUnowned, Outcome};
 use wordchain_ffi::{
-    wc_abi_version, wc_engine_apply, wc_engine_free, wc_engine_new, wc_string_free, WcEngine,
+    wc_abi_version, wc_engine_apply, wc_engine_free, wc_engine_new, wc_progress_apply,
+    wc_string_free, WcEngine,
 };
 
 /// 입력 바이트 배열에 NUL이 있을 때의 오류 응답(§14.6의 3). C 문자열로 바꿀 수 없으므로 `wc_*`를 부르지 않는다.
@@ -81,6 +82,21 @@ pub unsafe fn engine_apply(handle: jlong, command_json_utf8: &[u8]) -> Vec<u8> {
         .unwrap_or_else(|| PANIC_ERROR_JSON.as_bytes().to_vec())
 }
 
+/// 경험치 요청 하나(JSON, UTF-8 바이트)를 처리하고 응답 JSON(UTF-8 바이트)을 돌려준다(§15.3). 상태가 없다.
+///
+/// 입력에 NUL이 있으면 `wc_progress_apply`를 부르지 않고 `invalid_command`다(§14.6의 3).
+pub fn progress_apply(request_json_utf8: &[u8]) -> Vec<u8> {
+    let Ok(request) = CString::new(request_json_utf8) else {
+        return NUL_IN_INPUT_ERROR_JSON.as_bytes().to_vec();
+    };
+    // SAFETY: `request`는 NUL로 끝나고 호출 동안 살아 있다.
+    let response = unsafe { wc_progress_apply(request.as_ptr()) };
+    // SAFETY: `wc_progress_apply`가 방금 돌려준 문자열이고 아직 해제하지 않았다.
+    unsafe { take_ffi_string(response) }
+        // `wc_progress_apply`는 NULL을 돌려주지 않는다. 그래도 NULL이면 내부 오류로 다룬다.
+        .unwrap_or_else(|| PANIC_ERROR_JSON.as_bytes().to_vec())
+}
+
 /// 엔진을 해제한다. 0은 아무 일도 하지 않는다.
 ///
 /// # Safety
@@ -105,7 +121,8 @@ fn engine_from_handle(handle: jlong) -> *mut WcEngine {
 ///
 /// # Safety
 ///
-/// `s`는 NULL이거나, `wc_engine_new`의 `*out_error` 또는 `wc_engine_apply`의 반환값이고 아직 해제하지 않은 것이어야 한다.
+/// `s`는 NULL이거나, `wc_engine_new`의 `*out_error`, `wc_engine_apply`·`wc_progress_apply`의 반환값이고
+/// 아직 해제하지 않은 것이어야 한다.
 unsafe fn take_ffi_string(s: *mut c_char) -> Option<Vec<u8>> {
     if s.is_null() {
         return None;
@@ -246,6 +263,34 @@ pub extern "system" fn Java_app_wordchain_bridge_NativeEngine_nativeEngineApply<
     )
 }
 
+/// `nativeProgressApply(requestJsonUtf8: ByteArray): ByteArray?` — 엔진 핸들이 필요 없다(§15.3).
+///
+/// 응답 JSON(UTF-8)을 새 바이트 배열로 돌려준다. JNI 자체가 실패하면 `null`.
+#[no_mangle]
+pub extern "system" fn Java_app_wordchain_bridge_NativeEngine_nativeProgressApply<'local>(
+    mut env: EnvUnowned<'local>,
+    _this: JObject<'local>,
+    request_json_utf8: JByteArray<'local>,
+) -> jbyteArray {
+    let outcome = env
+        .with_env(|env| -> jni::errors::Result<jbyteArray> {
+            let request = env.convert_byte_array(&request_json_utf8)?;
+            let response = progress_apply(&request);
+            Ok(env.byte_array_from_slice(&response)?.into_raw())
+        })
+        .into_outcome();
+    settle(
+        &mut env,
+        outcome,
+        |env| {
+            Ok(env
+                .byte_array_from_slice(PANIC_ERROR_JSON.as_bytes())?
+                .into_raw())
+        },
+        std::ptr::null_mut(),
+    )
+}
+
 /// `nativeEngineFree(handle: Long)` — 0은 아무 일도 하지 않는다.
 #[no_mangle]
 pub extern "system" fn Java_app_wordchain_bridge_NativeEngine_nativeEngineFree<'local>(
@@ -366,6 +411,29 @@ mod tests {
         assert_eq!(code(&response), "invalid_utf8");
         // SAFETY: 한 번만 해제한다.
         unsafe { engine_free(handle) };
+    }
+
+    #[test]
+    fn a_progress_request_round_trips_as_utf8_bytes() {
+        let request = br#"{"total_xp":120,"result":{"opponent":"ai_hard","end":"hits_reached","won":true,"accepted_words":6}}"#;
+        assert_eq!(
+            progress_apply(request),
+            br#"{"ok":true,"gained":47,"leveled_up":false,"total_xp":167,"level":3,"level_xp":67,"level_xp_needed":80,"max_level":false}"#.to_vec()
+        );
+    }
+
+    #[test]
+    fn a_progress_request_with_nul_or_bad_bytes_is_an_error_response() {
+        assert_eq!(
+            code(&progress_apply(b"{\"total_xp\":1,\0\"result\":null}")),
+            "invalid_command"
+        );
+        assert_eq!(code(&progress_apply(&[b'{', 0xff, b'}'])), "invalid_utf8");
+        assert_eq!(code(&progress_apply(b"")), "invalid_json");
+        assert_eq!(
+            code(&progress_apply(br#"{"total_xp":-1,"result":null}"#)),
+            "invalid_command"
+        );
     }
 
     #[test]

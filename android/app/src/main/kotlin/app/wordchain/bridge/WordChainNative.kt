@@ -9,7 +9,7 @@ import java.io.File
  */
 object WordChainNative {
     /** 이 브리지가 기대하는 계약 버전(계약 §7). Rust의 `WC_ABI_VERSION`과 함께 고친다. */
-    const val EXPECTED_ABI_VERSION: Int = 3
+    const val EXPECTED_ABI_VERSION: Int = 4
 
     private const val LIBRARY_NAME = "wordchain_jni"
 
@@ -43,6 +43,16 @@ object WordChainNative {
             }
             loaded = true
         }
+    }
+
+    /**
+     * 경험치 계산기(계약 §15.3). 엔진을 열지 않고 쓸 수 있다(사전 복사 전, BLE로 들어온 기기 등).
+     *
+     * @throws WordChainLibraryException [ensureLoaded]와 같다.
+     */
+    fun progressCalculator(): ProgressCalculator {
+        ensureLoaded()
+        return NativeProgressCalculator
     }
 
     /**
@@ -86,6 +96,10 @@ internal class NativeWordChainEngine(private var handle: Long) : WordChainEngine
         )
         return WordChainJson.parseResponse(String(responseJson, Charsets.UTF_8))
     }
+
+    /** 상태가 없는 계산이라 핸들을 쓰지 않는다. 닫은 뒤에도 부를 수 있다. */
+    override fun progressApply(request: ProgressRequest): ProgressResponse =
+        NativeProgressCalculator.progressApply(request)
 
     override fun close() {
         synchronized(lock) {

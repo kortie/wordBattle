@@ -14,7 +14,7 @@ class FakeClock(var nanos: Long = 1_000_000_000L) : MonotonicClock {
     }
 }
 
-const val LIMIT_MS = 20_000L
+const val LIMIT_MS = 30_000L
 
 fun bridgeTimer(player: Int, remaining: Long = LIMIT_MS): BridgeTimer = BridgeTimer(player, remaining, LIMIT_MS)
 

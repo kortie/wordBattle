@@ -32,7 +32,7 @@ class NearbyClientCoreTest {
         logFrom: Int = 0,
         notice: WireNotice? = null,
         end: WireEnd? = null,
-        timer: WireTimer? = WireTimer(15_000, 20_000, false),
+        timer: WireTimer? = WireTimer(15_000, 30_000, false),
         hits: List<Int> = listOf(0, 0),
         rematch: List<Boolean> = listOf(false, false),
     ) = core.onView(
@@ -157,7 +157,7 @@ class NearbyClientCoreTest {
 
     @Test
     fun `남은 시간은 이 기기 시계로 줄여 보이기만 한다`() {
-        view(timer = WireTimer(15_000, 20_000, false))
+        view(timer = WireTimer(15_000, 30_000, false))
         clock.advanceMs(1_500)
         core.onFrame()
         assertEquals(13_500, battle.snapshot.timer!!.remainingMs)
@@ -166,7 +166,7 @@ class NearbyClientCoreTest {
         assertEquals(0, battle.snapshot.timer!!.remainingMs)
         assertTrue(sent.isEmpty()) // 시간이 다 돼도 이 기기는 아무것도 보내지 않는다(판정은 호스트)
         core.onPaused(true)
-        view(timer = WireTimer(9_000, 20_000, false))
+        view(timer = WireTimer(9_000, 30_000, false))
         clock.advanceMs(3_000)
         core.onFrame()
         assertEquals(9_000, battle.snapshot.timer!!.remainingMs)

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import app.wordchain.game.AiLevel
 import app.wordchain.game.GameText
 import app.wordchain.game.NearbyRadio
+import app.wordchain.game.NearbyRoomCode
 import app.wordchain.game.NearbyStage
 import kotlinx.coroutines.delay
 
@@ -61,6 +62,14 @@ class NearbyLobbyActions(
     val onRetry: () -> Unit,
     /** 처음 화면으로(이 기능을 닫는다). */
     val onHome: () -> Unit,
+    /** "번호로 들어가기"·"다시 넣기" — 번호 화면으로(ADR-0065). */
+    val onOpenCodeEntry: () -> Unit = {},
+    /** "부딪히기로 하기" — 번호 화면에서 나간다. */
+    val onCloseCodeEntry: () -> Unit = {},
+    /** "들어가기" — 숫자 6자리. */
+    val onJoinWithCode: (String) -> Unit = {},
+    /** 방장: "들어와요"(true) / "아니에요"(false). */
+    val onAnswerCodeJoin: (Boolean) -> Unit = {},
 )
 
 /** 확인 숫자 화면에서 "같아요"가 눌리기까지 기다리는 시간(ADR-0052 §5 — 대충 누르지 않게). */
@@ -71,14 +80,20 @@ fun NearbyLobbyScreen(stage: NearbyStage, actions: NearbyLobbyActions) {
     val copy = GameText.nearbyStage(stage) ?: return
     ScreenColumn(verticalArrangement = Arrangement.spacedBy(Dims.GapL, Alignment.CenterVertically)) {
         when (stage) {
-            is NearbyStage.WaitingForBump, NearbyStage.Searching, NearbyStage.WaitingForFriend -> PhonesPicture(moving = true)
-            NearbyStage.PermissionIntro, NearbyStage.BluetoothOff, NearbyStage.Joining -> PhonesPicture(moving = false)
-            is NearbyStage.Confirm -> Unit
+            is NearbyStage.WaitingForBump, NearbyStage.Searching, is NearbyStage.WaitingForFriend -> PhonesPicture(moving = true)
+            NearbyStage.PermissionIntro, NearbyStage.BluetoothOff, NearbyStage.Joining, NearbyStage.RoomClosedIdle -> PhonesPicture(moving = false)
+            // 번호 화면은 키패드·숫자가 크므로 그림을 두지 않는다.
+            is NearbyStage.Confirm, is NearbyStage.EnteringCode, is NearbyStage.CodeWaiting, is NearbyStage.ApproveCodeJoin -> Unit
             else -> AiFace(AiLevel.Easy, Dims.MessageAiFace)
         }
         BodyText(copy.title, TextSize.SCREEN_TITLE, bold = true, textAlign = TextAlign.Center)
 
-        if (stage is NearbyStage.Confirm) ConfirmCode(stage)
+        when (stage) {
+            is NearbyStage.Confirm -> ConfirmCode(stage.code, stage.peerName)
+            is NearbyStage.ApproveCodeJoin -> ConfirmCode(stage.confirmCode, stage.peerName)
+            is NearbyStage.CodeWaiting -> stage.confirmCode?.let { ConfirmCode(it, peerName = null) }
+            else -> Unit
+        }
 
         if (copy.note != null) BodyText(copy.note, TextSize.BODY, textAlign = TextAlign.Center)
 
@@ -110,6 +125,8 @@ fun NearbyLobbyScreen(stage: NearbyStage, actions: NearbyLobbyActions) {
             }
             is NearbyStage.WaitingForBump -> {
                 Primary(GameText.NEARBY_CREATE_ROOM, actions.onCreateRoom, kind = ButtonKind.Blue)
+                // 부딪히기가 기본, 번호는 막힐 때 쓰는 보조 길(ADR-0065 대안 A).
+                Secondary(GameText.NEARBY_CODE_ENTRY_BUTTON, actions.onOpenCodeEntry)
                 Secondary(GameText.GO_HOME, actions.onHome)
             }
             NearbyStage.Searching -> {
@@ -118,7 +135,24 @@ fun NearbyLobbyScreen(stage: NearbyStage, actions: NearbyLobbyActions) {
             }
             is NearbyStage.Confirm -> ConfirmButtons(stage, actions)
             NearbyStage.Joining -> Secondary(GameText.GO_HOME, actions.onHome)
-            NearbyStage.WaitingForFriend -> Secondary(GameText.CANCEL_BUTTON, actions.onLeaveRoom)
+            is NearbyStage.WaitingForFriend -> {
+                stage.roomCode?.let { RoomCodeCard(it, stage.codeChanged) }
+                Secondary(GameText.CANCEL_BUTTON, actions.onLeaveRoom)
+            }
+            is NearbyStage.EnteringCode -> CodeEntry(stage, actions)
+            is NearbyStage.CodeWaiting -> {
+                if (stage.confirmCode == null) StatusPill(GameText.NEARBY_SEARCHING)
+                Secondary(GameText.CANCEL_BUTTON, actions.onCancel)
+            }
+            is NearbyStage.CodeJoinFailed -> {
+                Primary(GameText.NEARBY_CODE_TRY_AGAIN, actions.onOpenCodeEntry)
+                Secondary(GameText.NEARBY_CODE_BUMP_INSTEAD, actions.onCloseCodeEntry)
+            }
+            is NearbyStage.ApproveCodeJoin -> ApproveButtons(stage, actions)
+            NearbyStage.RoomClosedIdle -> {
+                Primary(GameText.NEARBY_ROOM_REOPEN, actions.onCreateRoom, kind = ButtonKind.Blue)
+                Secondary(GameText.GO_HOME, actions.onHome)
+            }
             is NearbyStage.Failed -> {
                 Primary(GameText.RETRY_BUTTON, actions.onRetry)
                 Secondary(GameText.GO_HOME, actions.onHome)
@@ -162,12 +196,12 @@ private fun StatusPill(text: String) {
     }
 }
 
-/** 확인 숫자(크게)와 상대 이름(동물 이름 또는 "친구" — 따로 띄운다). */
+/** 확인 숫자(크게)와 상대 이름(동물 이름 또는 "친구" — 따로 띄운다). [peerName]이 없으면 숫자만. */
 @Composable
-private fun ConfirmCode(stage: NearbyStage.Confirm) {
+private fun ConfirmCode(code: String, peerName: String?) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dims.Gap)) {
         BodyText(
-            stage.code,
+            code,
             TextSize.CODE,
             bold = true,
             textAlign = TextAlign.Center,
@@ -177,8 +211,111 @@ private fun ConfirmCode(stage: NearbyStage.Confirm) {
                 .border(Dims.Outline, Palette.Yellow, RoundedCornerShape(Dims.RadiusCard))
                 .padding(horizontal = 28.dp, vertical = 6.dp),
         )
-        BodyText(stage.peerName, TextSize.LABEL, bold = true, color = Palette.Orange, maxLines = 1)
+        if (peerName != null) BodyText(peerName, TextSize.LABEL, bold = true, color = Palette.Orange, maxLines = 1)
     }
+}
+
+/** 방장 승인: 새 요청이 뜨면 1초 뒤에 "들어와요"가 눌린다(부딪히기 확인과 같다 — 대충 누르지 않게). */
+@Composable
+private fun ApproveButtons(stage: NearbyStage.ApproveCodeJoin, actions: NearbyLobbyActions) {
+    var ready by remember(stage.confirmCode, stage.peerName) { mutableStateOf(false) }
+    LaunchedEffect(stage.confirmCode, stage.peerName) {
+        delay(NEARBY_ACCEPT_DELAY_MS)
+        ready = true
+    }
+    Primary(GameText.NEARBY_APPROVE_YES, { actions.onAnswerCodeJoin(true) }, enabled = ready)
+    Secondary(GameText.NEARBY_APPROVE_NO, { actions.onAnswerCodeJoin(false) })
+}
+
+/** 방장 대기 화면의 방 번호(`382 517`, 크게)와 안내. 번호가 바뀌었으면 탓하지 않고 알린다. */
+@Composable
+private fun RoomCodeCard(code: String, changed: Boolean) {
+    val shown = NearbyRoomCode.format(code) ?: return
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Dims.RadiusCard))
+            .background(Palette.YellowTint)
+            .border(Dims.Outline, Palette.Yellow, RoundedCornerShape(Dims.RadiusCard))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        BodyText(GameText.NEARBY_ROOM_CODE_LABEL, TextSize.LABEL, bold = true, color = Palette.Slate)
+        BodyText(shown, TextSize.CODE, bold = true, textAlign = TextAlign.Center, maxLines = 1)
+        if (changed) BodyText(GameText.NEARBY_ROOM_CODE_CHANGED, TextSize.BODY, bold = true, color = Palette.Orange, textAlign = TextAlign.Center)
+        BodyText(GameText.NEARBY_ROOM_CODE_NOTE, TextSize.BODY, textAlign = TextAlign.Center)
+        BodyText(GameText.NEARBY_ROOM_CODE_ONLY_FRIEND, TextSize.SMALL, color = Palette.Slate, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * 번호 넣기: 칸 6개 + 앱이 그린 숫자 키패드(시스템 글자판을 띄우지 않는다 — 자유 글 입력 길이 없다, 붙여넣기 없음).
+ * 넣은 숫자는 이 화면의 메모리에만 있다(저장·기록하지 않는다 — 화면 상태 저장 묶음에도 넣지 않는다).
+ */
+@Composable
+private fun CodeEntry(stage: NearbyStage.EnteringCode, actions: NearbyLobbyActions) {
+    var digits by remember { mutableStateOf("") }
+    val resting = stage.restMs != null
+    CodeSlots(digits)
+    if (stage.restMs != null) StatusPill(GameText.nearbyRestSeconds(stage.restMs))
+    Keypad(
+        enabled = !resting,
+        full = digits.length >= NearbyRoomCode.LENGTH,
+        onDigit = { digits = NearbyRoomCode.append(digits, it) },
+        onDelete = { digits = NearbyRoomCode.deleteLast(digits) },
+    )
+    Primary(
+        GameText.NEARBY_CODE_JOIN,
+        { NearbyRoomCode.normalize(digits)?.let(actions.onJoinWithCode) },
+        enabled = !resting && NearbyRoomCode.normalize(digits) != null,
+    )
+    Secondary(GameText.NEARBY_CODE_BUMP_INSTEAD, actions.onCloseCodeEntry)
+}
+
+@Composable
+private fun CodeSlots(digits: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        for (i in 0 until NearbyRoomCode.LENGTH) {
+            val ch = digits.getOrNull(i)
+            val shape = RoundedCornerShape(Dims.RadiusBubble)
+            Box(
+                Modifier
+                    // 세 자리씩 사이를 조금 더 띄운다(방장 화면의 `382 517`과 같게).
+                    .padding(start = if (i == 3) 8.dp else 0.dp)
+                    .size(width = Dims.CodeSlotWidth, height = Dims.CodeSlotHeight)
+                    .clip(shape)
+                    .background(if (ch != null) Palette.YellowTint else Palette.White)
+                    .border(Dims.Outline, if (ch != null) Palette.Yellow else Palette.Line, shape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (ch != null) BodyText(ch.toString(), TextSize.CHIP, bold = true)
+            }
+        }
+    }
+}
+
+/** 숫자 키패드 3 × 4: 1~9, 아래 줄은 빈칸·0·"지우기". 키는 누르는 영역 56dp(48dp 이상). */
+@Composable
+private fun Keypad(enabled: Boolean, full: Boolean, onDigit: (Int) -> Unit, onDelete: () -> Unit) {
+    val rows = listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9))
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dims.Gap)) {
+        for (row in rows) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dims.Gap)) {
+                for (d in row) KeypadKey(d.toString(), { onDigit(d) }, enabled && !full, Modifier.weight(1f))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dims.Gap)) {
+            Box(Modifier.weight(1f))
+            KeypadKey("0", { onDigit(0) }, enabled && !full, Modifier.weight(1f))
+            KeypadKey(GameText.NEARBY_CODE_DELETE, onDelete, enabled, Modifier.weight(1f), textSizeDp = TextSize.BUTTON)
+        }
+    }
+}
+
+@Composable
+private fun KeypadKey(label: String, onClick: () -> Unit, enabled: Boolean, modifier: Modifier, textSizeDp: Int = TextSize.KEYPAD) {
+    StickerButton(label, onClick, modifier, kind = ButtonKind.Ghost, enabled = enabled, height = Dims.KeypadKeyHeight, textSizeDp = textSizeDp)
 }
 
 @Composable

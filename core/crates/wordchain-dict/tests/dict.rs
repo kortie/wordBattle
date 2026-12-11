@@ -177,8 +177,10 @@ fn resolve_categories_uses_meta_flags() {
         2048
     );
     let all: Vec<&str> = dict.category_ids().map(|(id, _)| id).collect();
-    assert_eq!(all.len(), 9);
+    assert_eq!(all.len(), 10);
     assert!(all.contains(&"metal"));
+    // 의성어·의태어(ADR-0066): 기본 허용인 선택 카테고리
+    assert!(all.contains(&"mimetic"));
     for id in SAFETY_PRESET {
         assert!(all.contains(&id));
     }

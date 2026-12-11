@@ -307,3 +307,9 @@ P-METAL-13	metal	넣은 합금
 P-METAL-14	metal	만든 합금
 P-METAL-15	metal	이루어진 합금
 P-METAL-16	metal	합금하여 만든 금속
+
+# --- 의성어·의태어 (mimetic, 선택 카테고리, ADR-0066, 2026-12-11 사용자 지시). 앱 기본은 허용(꺼짐) ---
+P-MIME-01	mimetic	의성어
+P-MIME-02	mimetic	의태어
+P-MIME-03	mimetic	흉내 내는 말
+P-MIME-04	mimetic	흉내 낸 말

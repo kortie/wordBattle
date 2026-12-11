@@ -131,6 +131,8 @@ pub const CAT_RELIGION: u32 = 1 << 9;
 pub const CAT_MILITARY: u32 = 1 << 10;
 /// 금속 이름 (선택 카테고리, 앱 기본 금지·끌 수 있음 — ADR-0058): 금속 원소, `~늄·~슘·~륨` 꼴 원소 이름, 합금 이름.
 pub const CAT_METAL: u32 = 1 << 11;
+/// 의성어·의태어 (선택 카테고리, 앱 기본 허용·끌 수 있음 — ADR-0066). 명사 뜻이 있는 흉내말이 대상이다.
+pub const CAT_MIMETIC: u32 = 1 << 12;
 /// 원어 구분 규칙(B안)으로 풀 수 있는 패턴 비트: 안전 5종 + 금속 이름.
 ///
 /// 금속 이름은 동형어가 흔한 말(예: 저금의 뜻이 있는 표기)이 붉은 금속의 옛 이름 하나 때문에 막히지 않도록
@@ -138,7 +140,7 @@ pub const CAT_METAL: u32 = 1 << 11;
 pub const CAT_ORIGIN_SPLIT_MASK: u32 = CAT_SAFETY_MASK | CAT_METAL;
 
 /// 카테고리 이름(규칙 파일에 쓰는 이름)과 비트.
-pub const CATEGORIES: [(&str, u32, &str); 9] = [
+pub const CATEGORIES: [(&str, u32, &str); 10] = [
     ("profanity", CAT_PROFANITY, "비속어·욕설"),
     ("sexual", CAT_SEXUAL, "성적 표현"),
     ("violence", CAT_VIOLENCE, "폭력·범죄"),
@@ -148,6 +150,7 @@ pub const CATEGORIES: [(&str, u32, &str); 9] = [
     ("religion", CAT_RELIGION, "종교 용어"),
     ("military", CAT_MILITARY, "군사·무기"),
     ("metal", CAT_METAL, "금속 이름"),
+    ("mimetic", CAT_MIMETIC, "의성어·의태어"),
 ];
 
 /// 규칙 파일의 카테고리 이름을 비트로 바꾼다. `safety`는 안전 프리셋 5종 전체다.

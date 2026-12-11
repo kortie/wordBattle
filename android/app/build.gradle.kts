@@ -16,7 +16,7 @@ kotlin {
 // versionCode = MAJOR*10000 + MINOR*100 + PATCH (MINOR·PATCH는 0~99) — 1.0.0 → 10000, 1.2.3 → 10203.
 // 같은 식이 시험(AppVersionTest)에도 있다.
 val appVersionMajor = 1
-val appVersionMinor = 2
+val appVersionMinor = 3
 val appVersionPatch = 0
 require(appVersionMinor in 0..99 && appVersionPatch in 0..99) { "MINOR·PATCH는 0~99" }
 val appVersionCode = appVersionMajor * 10000 + appVersionMinor * 100 + appVersionPatch

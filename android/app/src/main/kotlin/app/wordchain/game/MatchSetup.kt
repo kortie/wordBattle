@@ -22,6 +22,7 @@ enum class OptionalCategory(val id: String, val defaultBanned: Boolean = false) 
     Religion("religion"),
     Military("military"),
     Metal("metal", defaultBanned = true),
+    Mimetic("mimetic"),
     ;
 
     companion object {

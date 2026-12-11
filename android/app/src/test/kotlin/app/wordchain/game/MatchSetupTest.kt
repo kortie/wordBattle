@@ -69,13 +69,13 @@ class MatchSetupTest {
     fun safetyPreset_isNeverWrittenToBannedCategories() {
         val all = OptionalCategory.entries.fold(MatchRules()) { r, cat -> r.withCategory(cat, true) }
         val ids = AiMatchSettings(rules = all).toStartConfig(1uL).bannedCategories
-        assertEquals(listOf("specialized", "religion", "military", "metal"), ids)
+        assertEquals(listOf("specialized", "religion", "military", "metal", "mimetic"), ids)
         for (preset in listOf("profanity", "sexual", "violence", "hate", "substance")) assertFalse(preset in ids)
     }
 
     @Test
     fun categoryIds_matchContract() {
-        assertEquals(listOf("specialized", "religion", "military", "metal"), OptionalCategory.entries.map { it.id })
+        assertEquals(listOf("specialized", "religion", "military", "metal", "mimetic"), OptionalCategory.entries.map { it.id })
         assertEquals(OptionalCategory.Religion, OptionalCategory.fromId("religion"))
         assertEquals(OptionalCategory.Metal, OptionalCategory.fromId("metal"))
         assertEquals(null, OptionalCategory.fromId("profanity"))
@@ -125,7 +125,7 @@ class MatchSetupTest {
         assertFalse(c.toString().contains("비밀단어"))
     }
 
-    /** S1: 설정의 모든 조합(스위치 5개 × 카테고리 4개 × 난이도 4개)에서 정방향 true, 한방단어 true(ADR-0057) — JSON으로 확인. */
+    /** S1: 설정의 모든 조합(스위치 5개 × 카테고리 5개 × 난이도 4개)에서 정방향 true, 한방단어 true(ADR-0057) — JSON으로 확인. */
     @Test
     fun s1_everyCombination_forwardTrue_deadEndTrue() {
         val categoryCount = OptionalCategory.entries.size

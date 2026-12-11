@@ -299,11 +299,13 @@ object GameText {
         OptionalCategory.Religion -> "종교 용어 막기"
         OptionalCategory.Military -> "군사 용어 막기"
         OptionalCategory.Metal -> "금속 이름 막기"
+        OptionalCategory.Mimetic -> "의성어·의태어 막기"
     }
 
     /** 카테고리 설명 줄(없으면 null). */
     fun categoryNote(category: OptionalCategory): String? = when (category) {
         OptionalCategory.Metal -> "마그네슘처럼 금속 이름"
+        OptionalCategory.Mimetic -> "쿵, 퐁당처럼 소리·모양을 흉내 낸 말"
         else -> null
     }
 

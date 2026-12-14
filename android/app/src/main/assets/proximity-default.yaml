@@ -1,8 +1,9 @@
 # 끝말잇기 배틀용 사본 (ADR-0052·0055, architecture.md §12.11.4의 표).
-# 원본: BLE Proximity 0.1.0 배포본의 proximity-default.yaml. 고친 키는 아래 셋뿐이고 나머지는 원본 그대로다.
+# 원본: BLE Proximity 0.1.1 배포본의 proximity-default.yaml. 고친 키는 아래 넷뿐이고 나머지는 원본 그대로다.
 #   session.max_players     8 → 2   (1:1 대결)
 #   session.max_spectators  4 → 0   (관전자 없음)
 #   social.max_msg_per_min 20 → 0   (참가자끼리의 글 없음 — 호스트가 social을 중계하지 않는다)
+#   transport.link_timeout_ms 6000 → 10000 (실기기 대결이 자주 끊겨 늘림 — ADR-0067)
 # 라이브러리 파서는 모든 키를 요구하고 모르는 키를 거부한다 — 키를 더하거나 빼지 않는다.
 
 # 정책 값의 단일 출처 (원본 §6.2 + 01-architecture §6). 코드에 기본값을 두지 않는다.
@@ -67,7 +68,7 @@ transport:
   ack_every_n: 16            # 또는 N개 수신마다 ACK
   link_queue_max: 128        # 초과 시 그 링크만 SNAPSHOT으로 따라잡기
   keepalive_ms: 2000         # 클라이언트가 Live 동안 PING을 보내는 주기 (S11 실기기에서 추가, 잠정)
-  link_timeout_ms: 6000      # 이 시간 동안 링크에서 아무것도 못 받으면 죽은 링크로 보고 끊는다 (잠정)
+  link_timeout_ms: 10000     # 끝말잇기 배틀: 6000 → 10000 (ADR-0067). 이 시간 동안 링크에서 아무것도 못 받으면 죽은 링크로 보고 끊는다
 
 game:
   max_action_bytes: 512

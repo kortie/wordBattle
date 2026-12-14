@@ -110,12 +110,12 @@ dependencies {
     // 커피 후원(ADR-0060). 이 라이브러리 타입은 billing/ 패키지 안에서만 쓴다.
     implementation(libs.billing.ktx)
 
-    // 가까운 친구와 대결(BLE Proximity 0.1.0 — ADR-0052·0055). 파일은 libs/에 체크섬과 함께 있다(ffi-bridge 소유).
+    // 가까운 친구와 대결(BLE Proximity 0.1.1 — ADR-0052·0055·0067). 파일은 libs/에 체크섬과 함께 있다(ffi-bridge 소유).
     // 이 라이브러리 타입은 nearby/ 패키지 안에서만 쓴다. minSdk 31 AAR이라 manifest에 overrideLibrary(ADR-0053).
-    implementation(files("libs/proximity-core-0.1.0.aar"))
-    implementation(files("libs/proximity-platform-0.1.0.aar"))
-    implementation(files("libs/proximity-crypto-0.1.0.jar"))
-    testImplementation(files("libs/proximity-testing-0.1.0.aar"))
+    implementation(files("libs/proximity-core-0.1.1.aar"))
+    implementation(files("libs/proximity-platform-0.1.1.aar"))
+    implementation(files("libs/proximity-crypto-0.1.1.jar"))
+    testImplementation(files("libs/proximity-testing-0.1.1.aar"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.wire.runtime)
     implementation(libs.bcprov.jdk18on)

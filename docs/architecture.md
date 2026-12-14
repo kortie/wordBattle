@@ -1636,7 +1636,7 @@ FFI 테스트는 여기에 "패닉하는 사전"을 더해 `internal_error`·`en
 | JSON | `kotlinx-serialization-json` | `bridge/` |
 | 시험 | JUnit, 코루틴 시험 도구, (기기 시험) AndroidX Test·Compose 시험 | `test/`, `androidTest/` |
 | Rust | `jni` 크레이트(ADR-0043) | `wordchain-jni` |
-| BLE | BLE Proximity 0.1.0과 딸린 것(ADR-0055 — §12.11.5) | `nearby/` |
+| BLE | BLE Proximity 0.1.1과 딸린 것(ADR-0055·0067 — §12.11.5) | `nearby/` |
 | 후원 결제 | `com.android.billingclient:billing-ktx`(ADR-0060 — 버전은 `gradle/libs.versions.toml`이 기준, 지금 `9.1.0`) | `billing/` 안에서만 |
 
 > ⚠️ 확인 필요: 위 의존성의 버전·라이선스·고지 의무는 도입 시점의 실제 메타데이터로 확인해 이 표와 `THIRD_PARTY_NOTICES.md`에 적는다. 알려진 내용만으로 적지 않는다.
@@ -1945,7 +1945,7 @@ interface WordChainEngine : AutoCloseable {
 | BLE 대결 | 엔진은 호스트 기기에서만. 상대는 행동을 보내고 화면 상태를 받는다. 관전·자유 글·기기 이름 없음 | 0052 |
 | 최소 API | **26 유지.** API 31 미만 기기에서는 BLE 대결을 숨긴다(AI 대결만) | 0053 |
 | 권한·원칙 | "오프라인" = 인터넷 없음. 권한은 블루투스 세 가지뿐(허용 목록 검사), 위치 권한 금지 | 0054 |
-| 의존성 | BLE Proximity 0.1.0 + wire-runtime + bcprov. 파일은 체크섬과 함께 커밋. QR 없음 | 0055 |
+| 의존성 | BLE Proximity 0.1.1(ADR-0067) + wire-runtime + bcprov. 파일은 체크섬과 함께 커밋. QR 없음 | 0055 |
 
 #### 12.11.2 크레이트 경계 (§3에 더해지는 것)
 
@@ -2022,6 +2022,7 @@ interface WordChainEngine : AutoCloseable {
 | `session.max_players` | 8 | 2 | 1:1 |
 | `session.max_spectators` | 4 | 0 | 관전자 없음 |
 | `social.max_msg_per_min` | 20 | 0 | 자유 글 없음 — `⚠️ 확인 필요`: 0을 받아들이는지 |
+| `transport.link_timeout_ms` | 6000 | 10000 | 대결 중 잦은 끊김 — 잠깐 약해진 신호로 링크를 끊지 않는다. 라이브러리 0.1.1부터 연결 우선순위 HIGH도 요청한다(ADR-0067) |
 
 > ⚠️ 확인 필요: 위 값들을 라이브러리가 받아들이는지, 관전·후보 고르기의 길이 실제로 닫히는지, 번호 합류가 방장 승인 없이 들어오지 않는지, 교실 여러 방에서의 번호 회전, 라이브러리가 기기에 저장하는 것이 있는지, 호스트 타이머를 100ms 주기로 써도 되는지, 태블릿끼리 부딪히기가 아이에게 쉬운지 — ADR-0052.
 
@@ -2037,7 +2038,7 @@ interface WordChainEngine : AutoCloseable {
 | 권한 | `BLUETOOTH_SCAN`(`neverForLocation`), `BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT`, 그리고 **`com.android.vending.BILLING`**(ADR-0060 — 후원 결제. 실행 중에 묻지 않는 권한) — 이 넷뿐. 네트워크·위치 권한은 없다 |
 | 권한 검사 | `check-apk-permissions.sh`를 **허용 목록 방식**으로: 위 넷 밖의 권한이 있으면 실패, `neverForLocation`이 없으면 실패. 디버그·배포 둘 다 |
 | 권한을 묻는 때 | "가까운 친구와 대결"에 들어갈 때만. 앱의 안내 화면(어른과 함께) → 시스템 창. 거절해도 AI 대결은 된다 |
-| 더하는 의존성 | `proximity-core`·`proximity-platform`(AAR), `proximity-crypto`(JAR) 0.1.0, `proximity-testing`(시험에만), `wire-runtime` 5.5.1, `bcprov-jdk18on` 1.85. 코루틴은 1.10.2 이상 |
+| 더하는 의존성 | `proximity-core`·`proximity-platform`(AAR), `proximity-crypto`(JAR) 0.1.1(ADR-0067 — 처음엔 0.1.0), `proximity-testing`(시험에만), `wire-runtime` 5.5.1, `bcprov-jdk18on` 1.85. 코루틴은 1.10.2 이상 |
 | 넣지 않는 것 | QR(ZXing), 카메라 권한 |
 | 파일 | `android/app/libs/`에 체크섬(`SHA256SUMS`)과 함께 **커밋한다**. 빌드 전에 체크섬 검사 |
 

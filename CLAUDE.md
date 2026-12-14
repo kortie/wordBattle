@@ -317,6 +317,7 @@ cargo run --release -p dict-builder -- all --out ../android/app/src/main/assets/
 - [x] 최소 API 26(Android 8.0) 유지, API 31 미만 기기에서는 BLE 대결을 숨김 (ADR-0053)
 - [x] R6 보완: 오프라인 = 인터넷 없음, 권한은 블루투스 세 가지뿐(허용 목록 검사) (ADR-0054)
 - [x] BLE Proximity 0.1.0과 딸린 의존성, 파일은 `android/app/libs/`에 체크섬과 함께 커밋, QR 없음 (ADR-0055)
+- [x] BLE 연결 유지: 죽은 링크 판정 10초, 라이브러리 0.1.1에서 연결 우선순위 HIGH (2026-12-14 사용자 지시, ADR-0067)
 - [x] 동물 테마는 MVP에 두지 않음 (ADR-0039·0040 반려). 화면 개편(ADR-0028~0032)은 ADR-0044·0046으로 대체, ADR-0023의 Unity 부분은 ADR-0041·0047로 대체
 - [x] ABI 3 계약 초안 승인, ABI 4로 확장(`docs/ffi-contract.md` §14·§15, 2026-12-09)
 - [x] 제한시간 30초(ADR-0061), 이름 기기 저장(ADR-0062), 전문가 난이도(ADR-0063), 경험치·레벨(ADR-0064) — 2026-12-09 사용자 결정(추천안 전부)

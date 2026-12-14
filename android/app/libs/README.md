@@ -4,7 +4,7 @@
 BLE에 관한 모든 것(광고·스캔·연결·암호화·재연결·게임 데이터 전송)을 이 라이브러리가 맡습니다. 게임은 BLE를 모른 채 `GameModule`(규칙)과 `GameClient`(화면)만 구현하면 됩니다.
 
 - 대상: Android 12 이상 (minSdk 31), Kotlin, BLE 광고(주변 기기 역할)를 지원하는 기기
-- 버전: 0.1.0 (v1은 Android만 지원)
+- 버전: 0.1.1 (v1은 Android만 지원)
 - 한 세션: 호스트 포함 최대 8명 + 관전자 (기기의 동시 연결 수에 따라 줄어듦)
 
 ---
@@ -91,10 +91,10 @@ android {
 }
 
 dependencies {
-    implementation(files("libs/proximity-core-0.1.0.aar"))
-    implementation(files("libs/proximity-platform-0.1.0.aar"))
-    implementation(files("libs/proximity-crypto-0.1.0.jar"))
-    testImplementation(files("libs/proximity-testing-0.1.0.aar"))
+    implementation(files("libs/proximity-core-0.1.1.aar"))
+    implementation(files("libs/proximity-platform-0.1.1.aar"))
+    implementation(files("libs/proximity-crypto-0.1.1.jar"))
+    testImplementation(files("libs/proximity-testing-0.1.1.aar"))
 
     // 라이브러리 파일 배포라 전이 의존을 직접 추가한다 (버전은 DEPENDENCIES.md)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")

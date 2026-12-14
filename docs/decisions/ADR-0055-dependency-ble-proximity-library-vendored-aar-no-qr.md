@@ -1,6 +1,6 @@
 # ADR-0055: 새 의존성 — BLE Proximity 0.1.0(사용자의 라이브러리)과 그에 딸린 것. 라이브러리 파일은 체크섬과 함께 저장소에 넣는다. QR(ZXing)은 넣지 않는다
 
-- 상태: 승인(Accepted) — 2026-12-07 사용자 결정(라이브러리 파일을 `android/app/libs/`에 체크섬과 함께 커밋, QR 없음 — 추천안 그대로). 보완 → [ADR-0053](ADR-0053-min-sdk-31-for-ble-proximity.md): AAR의 minSdk는 31이고 앱은 26이므로 manifest에 `tools:overrideLibrary`(proximity 패키지만)를 두고 31 미만에서는 라이브러리 클래스를 불러오지 않는다. **BLE Proximity의 라이선스 조건은 아직 정해지지 않았다**(사용자의 라이브러리 — 승인으로 닫히지 않는다)
+- 상태: 승인(Accepted) — 2026-12-07 사용자 결정(라이브러리 파일을 `android/app/libs/`에 체크섬과 함께 커밋, QR 없음 — 추천안 그대로). 보완 → [ADR-0053](ADR-0053-min-sdk-31-for-ble-proximity.md): AAR의 minSdk는 31이고 앱은 26이므로 manifest에 `tools:overrideLibrary`(proximity 패키지만)를 두고 31 미만에서는 라이브러리 클래스를 불러오지 않는다. **BLE Proximity의 라이선스 조건은 아직 정해지지 않았다**(사용자의 라이브러리 — 승인으로 닫히지 않는다) 보완 → [ADR-0067](ADR-0067-ble-link-timeout-10s-and-high-connection-priority.md) (라이브러리 0.1.0 → 0.1.1: 연결 우선순위 HIGH — 2026-12-14)
 - 날짜: 2026-12-07
 - 결정자: 사용자 결정 (2026-12-07 승인, 오케스트레이터 전달) (**라이브러리 지정은 사용자 요청.** 넣는 방법·QR 제외는 architect 추천안)
 - 관련 요구사항: R6
